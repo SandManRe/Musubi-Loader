@@ -1,0 +1,128 @@
+namespace hookQuery {
+using State=HybridHookState;
+using Snapshot=HybridHookSnapshot;
+struct Site {const char* point;uint32_t rva,length;unsigned char expected[14];};
+constexpr Site sites[]={
+        {"TextLookup",0x1152330,14,{0x44,0x8b,0xc2,0x8b,0x91,0x98,0x0e,0,0,0xe9,2,0,0,0}},
+        {"GuardianLookup",0x7b9c00,10,{0x48,0x89,0x5c,0x24,8,0x48,0x89,0x74,0x24,0x10}},
+        {"AnimationStep",0x873040,12,{0x40,0x53,0x48,0x83,0xec,0x20,0xf3,0x0f,0x11,0x89,0xf0,5}},
+        {"ItemUseRate",0x8bb870,12,{0x48,0x89,0x5c,0x24,8,0x48,0x89,0x6c,0x24,0x10,0x48,0x89}},
+        {"ItemLookup",0x7b9d30,14,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0x41,0xb8,0xff,0xff,0xff}},
+        {"ItemUseRequest",0x8a5e40,14,{0x40,0x53,0x56,0x41,0x55,0x48,0x81,0xec,0xf0,0,0,0,0x48,0x8b}},
+        {"InventoryQuantity",0xc4d030,14,{0x8b,0x41,0x10,0xc1,0xe8,0x12,0xa8,1,0x75,4,0x66,0x89,0x51,4}},
+        {"InventoryClear",0x78b410,14,{0x40,0x53,0x48,0x83,0xec,0x20,0x33,0xc0,0x48,0x8b,0xd9,0x89,0x41,0x10}},
+        {"MotionSelector",0x8662c0,14,{0x48,0x8b,0xc4,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57}},
+        {"PlayerInput.v1",0x871d70,14,{0x40,0x55,0x53,0x57,0x48,0x8d,0x6c,0x24,0xb9,0x48,0x81,0xec,0xb0,0}},
+        {"ItemUseAnswer",0x8a37c0,12,{0x40,0x53,0x48,0x83,0xec,0x20,0x8b,0xd9,0x33,0xc9,0xe8,0xb1}},
+        {"CommonWindowTick",0xf31df0,12,{0x48,0x8b,0xc4,0x53,0x57,0x48,0x81,0xec,0xc8,0,0,0}}
+
+};
+using Bytes=std::array<unsigned char,16>;
+struct Image { uintptr_t base{}; std::wstring path; };
+struct Process {
+    bool read(uintptr_t at,Bytes& data) const {
+        MEMORY_BASIC_INFORMATION mi{};
+        if(!VirtualQuery(reinterpret_cast<void*>(at),&mi,sizeof(mi)) || mi.State!=MEM_COMMIT ||
+           mi.Protect&(PAGE_GUARD|PAGE_NOACCESS) || !(mi.Protect&0xf0)) return false;
+        SIZE_T got{};
+        return ReadProcessMemory(GetCurrentProcess(),reinterpret_cast<void*>(at),data.data(),
+            data.size(),&got) && got==data.size();
+    }
+    Image image(uintptr_t at) const {
+        MEMORY_BASIC_INFORMATION mi{};
+        if(!VirtualQuery(reinterpret_cast<void*>(at),&mi,sizeof(mi)) || mi.Type!=MEM_IMAGE ||
+            mi.State!=MEM_COMMIT || mi.Protect&(PAGE_GUARD|PAGE_NOACCESS) || !(mi.Protect&0xf0)) return {};
+        std::wstring path(32768,0);
+        auto n=GetModuleFileNameW(static_cast<HMODULE>(mi.AllocationBase),path.data(),32768);
+        if(!n || n>=32768) return {};
+        path.resize(n);
+        return {reinterpret_cast<uintptr_t>(mi.AllocationBase),std::move(path)};
+    }
+};
+template<size_t N> void copyId(char (&out)[N],const std::string& id){
+    if(id.size()<N) std::memcpy(out,id.c_str(),id.size()+1);
+}
+void identify(const std::wstring& file,Snapshot& out){
+    std::lock_guard lock(gate);
+    auto claim=hooks.find(out.point);
+    if(claim!=hooks.end() && claim->second) copyId(out.claimedBy,claim->second->id);
+    if(file.empty()) return;
+    if(!_stricmp(out.module,"MusubiAPI.dll")){copyId(out.ownerId,"MusubiAPI");return;}
+    const std::string* match=nullptr;
+    for(auto& [id,e]:entries){
+        auto& dir=e.directory;
+        if(dir.empty() || file.size()<=dir.size() || file[dir.size()]!=L'\\' ||
+           CompareStringOrdinal(file.data(),int(dir.size()),dir.data(),int(dir.size()),TRUE)!=CSTR_EQUAL) continue;
+        if(match) return; // ambiguous registration
+        match=&id;
+    }
+    if(match) copyId(out.ownerId,*match);
+}
+template<class Memory>
+Snapshot inspect(const Site& site,uintptr_t base,const Memory& memory){
+    Snapshot out{};
+    out.size=sizeof(out);
+    strcpy_s(out.point,site.point);
+    out.gameRva=site.rva;
+    out.state=base?State::Unknown:State::Unsupported;
+    auto at=base+site.rva;
+    std::wstring file;
+    for(unsigned hop=0;base && hop<=4;++hop){
+        if(hop){
+            auto image=memory.image(at);
+            if(image.base){
+                if(image.base!=base && at>=image.base && at-image.base<=UINT32_MAX){
+                    auto leaf=std::filesystem::path(image.path).filename().u8string();
+                    if(!leaf.empty() && leaf.size()<sizeof(out.module)){
+                        std::memcpy(out.module,leaf.data(),leaf.size());
+                        out.state=State::External;
+                        out.moduleRva=static_cast<uint32_t>(at-image.base);
+                        file=std::move(image.path);
+                    }
+                }
+                break;
+            }
+        }
+        if(hop==4) break;
+        Bytes b{};
+        if(!memory.read(at,b)){out.state=State::Unreadable;break;}
+        if(!hop && !std::memcmp(b.data(),site.expected,site.length)){out.state=State::Original;break;}
+        uintptr_t next{};
+        if(b[0]==0xe9){
+            int32_t displacement{};
+            std::memcpy(&displacement,b.data()+1,4);
+            next=at+5+displacement;
+        }else if(b[0]==0xff && b[1]==0x25 && !b[2] && !b[3] && !b[4] && !b[5]){
+            std::memcpy(&next,b.data()+6,8);
+        }else if(b[0]==0x48 && b[1]==0xb8 && b[10]==0xff && b[11]==0xe0){
+            std::memcpy(&next,b.data()+2,8);
+        }else break;
+        if(next<65536 || next==at) break;
+        ++out.hops;
+        at=next;
+    }
+    identify(file,out);
+    return out;
+}
+uint32_t count(){return static_cast<uint32_t>(std::size(sites));}
+const char* at(uint32_t i){return i<count()?sites[i].point:nullptr;}
+Snapshot sample(const Site& site){
+    static const uintptr_t base=settings::verifiedGame();
+    return inspect(site,base,Process{});
+}
+uint32_t snapshot(const char* name,Snapshot* out) try {
+    if(!name || !out || out->size<sizeof(Snapshot)) return 0;
+    for(auto& site:sites) if(!strcmp(site.point,name)){
+        *out=sample(site);
+        return 1;
+    }
+    return 0;
+}catch(...){return 0;}
+const HybridHooks service{sizeof(HybridHooks),1,count,at,snapshot};
+using Batch=std::array<Snapshot,std::size(sites)>;
+Batch collect(){
+    Batch batch{};
+    for(size_t i=0;i<batch.size();++i) batch[i]=sample(sites[i]);
+    return batch;
+}
+}
