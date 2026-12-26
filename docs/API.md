@@ -1,6 +1,6 @@
 # Musubi API 参考 · Beta 1
 
-适用 Windows x64 · MusubiAPI 1.16.1 · ABI 1 · [源码基线 5b3dc81](https://github.com/SandManRe/Musubi-Loader/tree/5b3dc812f52f4a6f670d9a9b054027b44f85b59d)。Beta 1 是文档阶段。游戏版本按玩家界面写 1.28.0.8，旧头文件中的 1.28.8.0 对应 EXE ProductVersion。游戏专用能力在其他镜像或离线宿主可能不可用。
+适用 Windows x64 · MusubiAPI 1.16.1 · ABI 1 · [源码基线 5b3dc81](https://github.com/SandManRe/Musubi-Loader/tree/5b3dc812f52f4a6f670d9a9b054027b44f85b59d)。Beta 1 是文档阶段。游戏版本按玩家界面写 1.28.08，旧头文件中的 1.28.8.0 对应 EXE ProductVersion。游戏专用能力在其他镜像或离线宿主可能不可用。
 
 [从 Hello 开始](TUTORIAL.md) · [声明及布局](TYPES.md) · [全部函数 CSV](API.csv) · [事件和宿主入口](#contracts)
 
