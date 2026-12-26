@@ -1,53 +1,53 @@
 # Musubi
 
-《仁王 2》Windows x64 原生 Mod 加载器、公共 API 与 C++ 插件 SDK。
+《仁王 2》Windows x64 原生 Mod 加载器、公共 API 和 C++ 插件 SDK。
 
-| 组件 | 版本 | 职责 |
+**Beta 1 开发者入口**　[从零编写插件](docs/TUTORIAL.md) · [接入规范](docs/SDK.md) · [API 参考](docs/API.md) · [类型与回调](docs/TYPES.md) · [接口索引 CSV](docs/API.csv)
+
+本次 Beta 1 更新交付开发文档和示例，沿用已验证的运行组件。目标游戏为 Steam 版 **1.28.0.8**，对应 nioh2.exe 的 ProductVersion 1.28.8.0。其他可执行文件版本未经验证。
+
+| 组件 | 当前版本 | 用途 |
 | --- | --- | --- |
-| Loader · dinput8.dll | 2.0-alpha15.0 | 转发系统 DirectInput，发现插件清单并提交注册 |
-| MusubiAPI.dll | 1.16.1 | 依赖解析、生命周期、任务调度、诊断与共享游戏接口 |
-| [插件 SDK](sdk/Hybrid.h) | ABI 1 | 宿主、服务表和插件声明，保留 Hybrid 命名兼容性 |
+| [Loader](loader/) · dinput8.dll | 2.0-alpha15.0 | 转发 DirectInput，发现并登记插件 |
+| [MusubiAPI.dll](api/) | 1.16.1 | 管理依赖、生命周期、任务、诊断与共享游戏服务 |
+| [公开 SDK](sdk/Hybrid.h) | ABI 1 | 提供插件描述符、宿主和服务表，保留 Hybrid 类型名 |
 
-本仓库从 Alpha 15.9.1 运行基线整理。15.9.2 是无尽深层的源码交接版本。游戏相关代码针对 Steam 1.28.8.0，其他可执行文件版本未经验证。
+## 编译第一个插件
 
-## 选择入口
+准备 Windows x64、PowerShell 7 和 Visual Studio 2026 Community。安装“使用 C++ 的桌面开发”、Windows SDK 和 Visual Studio 的 CMake 工具。下列命令均在仓库根目录执行。
 
-- **插件作者**　从 [公开 SDK](sdk/) 和 [Hello 示例](examples/Hello/) 开始。它们使用 MIT，复制到独立项目时请一并保留 [MIT 声明](sdk/LICENSE)。
-- **核心贡献者**　先读[贡献规范](CONTRIBUTING.md)。Loader 负责加载，公共 API 管理共享服务。专属玩法由各 Mod 独立维护。
-- **玩家和整合包维护者**　请按[官方版本规范](RELEASES.md)核对发布来源、版本组合和文件摘要。仓库中的本地构建不会自动成为官方发行版。
+```powershell
+./examples/Hello/Build.ps1
+```
 
-## 构建与离线测试
+脚本编译 Hello.dll 并用独立宿主加载它。看到 `Registry found Hello` 和 `PASS Hello DLL` 表示注册表查询和自测成功。可部署目录为 `examples/Hello/build/package/mods/Hello/`。构建与测试无需游戏，不会自动部署。
 
-使用 Windows x64、PowerShell 7、Visual Studio 2026 Community，安装 C++ 桌面开发、Windows SDK 和 Visual Studio 的 CMake 工具。在仓库根目录执行
+| 示例 | 学习内容 | 运行条件 |
+| --- | --- | --- |
+| [Hello](examples/Hello/Hello.cpp) | 清单、查询入口、服务检测、同步完成 | 可用附带的 HelloTest 离线运行 |
+| [AsyncHello](examples/AsyncHello/AsyncHello.cpp) | 版本依赖、线程池任务、异步完成 | 需要 Hello 1.x 先进入 Ready，详见[清单](examples/AsyncHello/AsyncHello.musubi.ini) |
 
-~~~powershell
+```powershell
+./examples/AsyncHello/Build.ps1
+./Export-SDK.ps1
+```
+
+第二条命令可单独运行，生成 `build/Musubi-SDK-Beta1.zip`。解压后打开 `docs/index.html` 离线阅读。包内有 SDK、教程、两个示例和构建工具，无需框架源码。两个示例共用根目录的 `sdk/`，请保留相对路径。[教程第二节](docs/TUTORIAL.md) 演示把必要文件复制到独立工程。
+
+## 构建框架与验证依赖
+
+```powershell
 ./Build.ps1
 ./Test.ps1
-~~~
+```
 
-构建脚本通过 vswhere 定位 VS，在子进程初始化 MSVC x64 环境。产物位于 build/Release。构建与测试不需要游戏、原开发工作区或其他 Mod。测试使用模拟数据和独立目录，不会自动安装。
+构建脚本通过 vswhere 定位 VS，在子进程初始化 MSVC x64，产物位于 `build/Release/`。测试覆盖原生规则、背包、定时器、窗口事件、DirectInput 转发和示例启动。两个示例会在隔离目录联合运行，并检查缺少 API、缺少 Hello 和 Hello 版本过低的情况。
 
-Test.ps1 运行原生规则、只读背包、数量订阅、定时器和窗口事件测试，再验证 DirectInput 转发、示例插件就绪和缺失 API 的处理。离线通过不代表游戏内所有功能已验证。
+核心贡献者请阅读[贡献规范](CONTRIBUTING.md)。开发插件使用根目录的 [sdk/](sdk/)，`loader/SDK/` 是加载器内部接口快照。插件只需导出 MusubiQueryV1，start 返回 1 后仍须调用 complete 报告最终结果。
 
-## 编写第一个插件
+## 玩家与整合包维护者
 
-参考 [Hello.cpp](examples/Hello/Hello.cpp) 和 [Hello.musubi.ini](examples/Hello/Hello.musubi.ini)。用 C++20 x64 编译 DLL，添加 sdk 作为头文件目录，或链接 CMake 接口目标 MusubiSDK。插件通过宿主获得服务，无需链接 MusubiAPI.lib。
-
-~~~text
-nioh2.exe
-dinput8.dll
-MusubiAPI.dll
-mods/
-  Hello/
-    Hello.musubi.ini
-    Hello.dll
-~~~
-
-- 清单文件名为目录名加 .musubi.ini。Id 与插件声明一致，Entry 指定当前目录内的 DLL。
-- 优先导出 MusubiQueryV1，Loader 也识别 HybridQueryV1。查询阶段返回长期有效的描述符。初始化放在 start 中。
-- start 返回成功表示接受启动。同步和异步初始化都要用 complete 回报最终结果。只声明必要依赖，避免通过固定延时或目录顺序协调启动。
-- 使用服务前检查 ABI、结构大小、服务版本及函数指针。事件参数只在回调期间借用。事件定义见 [HybridEventsV1.hpp](sdk/HybridEventsV1.hpp)。
-- loader/SDK 是旧 Loader 内部使用的接口快照。开发新插件使用根目录 sdk，当前服务表为 184 字节。
+请先看[官方版本规范](RELEASES.md)，核对发布来源、版本组合与文件摘要。本地构建不自动成为官方发行版。
 
 ## 排查与回退
 

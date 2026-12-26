@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.26)
+project(AsyncHello LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_MSVC_RUNTIME_LIBRARY MultiThreaded)
+add_library(AsyncHello SHARED AsyncHello.cpp)
+target_include_directories(AsyncHello PRIVATE ../../sdk)
+target_compile_options(AsyncHello PRIVATE /utf-8 /W4 /permissive- /EHsc)

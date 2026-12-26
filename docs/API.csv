@@ -1,0 +1,101 @@
+﻿Table,Member,MinBytes,Signature,Implementation
+HybridPlugin,start,32,uint32_t (*start)(const HybridHost*),Api.cpp
+HybridHost,complete,24,"void (*complete)(void*, uint32_t success)",Api.cpp
+HybridHost,state,32,HybridState (*state)(const char* id),Api.cpp
+HybridHost,log,40,"void (*log)(const char*, const char*)",Api.cpp
+HybridServices,subscribe,16,"uint32_t (*subscribe)(void* token,const char* topic,HybridListener fn,void* context)",Services.inc
+HybridServices,publish,24,"uint32_t (*publish)(void* token,const char* topic,const void* data,uint32_t bytes)",Services.inc
+HybridServices,provide,32,"uint32_t (*provide)(void* token,const char* name,uint32_t version,const void* table)",Services.inc
+HybridServices,getInterface,40,"const void* (*getInterface)(const char* provider,const char* name,uint32_t version)",Services.inc
+HybridServices,claimHook,48,"uint32_t (*claimHook)(void* token,const char* point)",Services.inc
+HybridServices,dispatchHook,56,"uint32_t (*dispatchHook)(void* token,const char* point,const void* data,uint32_t bytes)",Services.inc
+HybridRegistry,count,16,uint32_t (*count)(),Registry.inc
+HybridRegistry,find,24,"uint32_t (*find)(const char* id,HybridModInfo* out)",Registry.inc
+HybridRegistry,at,32,"uint32_t (*at)(uint32_t index,HybridModInfo* out)",Registry.inc
+HybridRegistry,whenReady,40,"uint32_t (*whenReady)(void* token,const char* id,HybridReadyCallback fn,void* context)",Registry.inc
+HybridLifecycle,occurred,16,uint32_t (*occurred)(HybridMilestone event),Lifecycle.inc
+HybridLifecycle,listen,24,"uint64_t (*listen)(void* token,HybridMilestone event,HybridMilestoneFn fn,void* context)",Lifecycle.inc
+HybridLifecycle,cancel,32,"uint32_t (*cancel)(void* token,uint64_t handle)",Lifecycle.inc
+HybridGameSettings,button,16,uint32_t (*button)(HybridPadAction),GameSettings.h
+HybridGameSettings,voiceLevel,24,int32_t (*voiceLevel)(),GameSettings.h
+HybridTasks,runAsync,16,"HybridTaskHandle (*runAsync)(void* token,HybridTaskFn fn,void* data)",Tasks.inc
+HybridTasks,runDelayed,24,"HybridTaskHandle (*runDelayed)(void* token,uint32_t delayMs,HybridTaskFn fn,void* data)",Tasks.inc
+HybridTasks,runPeriodic,32,"HybridTaskHandle (*runPeriodic)(void* token,uint32_t intervalMs,HybridTaskFn fn,void* data)",Tasks.inc
+HybridTasks,cancel,40,"HybridTaskState (*cancel)(void* token,HybridTaskHandle handle)",Tasks.inc
+HybridTasks,isCancelled,48,uint32_t (*isCancelled)(const HybridTaskContext* ctx),Tasks.inc
+HybridTasks,getState,56,"HybridTaskState (*getState)(void* token,HybridTaskHandle handle)",Tasks.inc
+HybridPaths,gameDir,16,const wchar_t* (*gameDir)(),Paths.inc
+HybridPaths,modsDir,24,const wchar_t* (*modsDir)(),Paths.inc
+HybridPaths,modDir,32,const wchar_t* (*modDir)(void* token),Paths.inc
+HybridPaths,entryPath,40,const wchar_t* (*entryPath)(void* token),Paths.inc
+HybridPaths,manifestPath,48,const wchar_t* (*manifestPath)(void* token),Paths.inc
+HybridPaths,findModDir,56,const wchar_t* (*findModDir)(const char* id),Paths.inc
+HybridPaths,documentsDir,64,const wchar_t* (*documentsDir)(),Paths.inc
+HybridDiagnostics,info,16,"uint32_t (*info)(void* token,const char* utf8)",Diagnostics.inc
+HybridDiagnostics,warn,24,"uint32_t (*warn)(void* token,const char* utf8)",Diagnostics.inc
+HybridDiagnostics,error,32,"uint32_t (*error)(void* token,const char* utf8)",Diagnostics.inc
+HybridDiagnostics,debug,40,"uint32_t (*debug)(void* token,const char* utf8)",Diagnostics.inc
+HybridDiagnostics,setStatus,48,"uint32_t (*setStatus)(void* token,const char* utf8)",Diagnostics.inc
+HybridDiagnostics,reportError,56,"uint32_t (*reportError)(void* token,uint32_t code,const char* utf8)",Diagnostics.inc
+HybridDiagnostics,getSnapshot,64,"uint32_t (*getSnapshot)(const char* id,HybridDiagnosticSnapshot* out)",Diagnostics.inc
+HybridGuardians,copyRoster,16,"HybridRosterResult (*copyRoster)(HybridGuardianInfo* buffer,uint32_t capacity, uint32_t* count,uint64_t* revision)",GuardianRoster.h
+HybridHooks,count,16,uint32_t (*count)(),HookQuery.inc
+HybridHooks,at,24,const char* (*at)(uint32_t index),HookQuery.inc
+HybridHooks,snapshot,32,"uint32_t (*snapshot)(const char* point,HybridHookSnapshot* out)",HookQuery.inc
+HybridTextLookup,attach,16,uint32_t (*attach)(void* provider),TextRoute.inc
+HybridTextLookup,add,24,"uint64_t (*add)(void* owner,uint32_t language,uint32_t textId,const wchar_t* value,HybridTextFilter filter,void* context)",TextRoute.inc
+HybridTextLookup,remove,32,"uint32_t (*remove)(void* owner,uint64_t handle)",TextRoute.inc
+HybridTextLookup,dispatch,40,"const wchar_t* (*dispatch)(void* provider,void* languageObject,uint32_t language,uint32_t textId,HybridTextOriginal original)",TextRoute.inc
+HybridGameplay,guardian,16,"HybridLookupResult (*guardian)(uint32_t id,HybridGuardianInfo* out,uint64_t* revision)",Gameplay.inc
+HybridGameplay,item,24,"HybridLookupResult (*item)(uint32_t id,HybridItemInfo* out)",Gameplay.inc
+HybridGameplay,addText,32,"uint64_t (*addText)(void*,uint32_t language,uint32_t id,HybridTextWriter,void*)",Gameplay.inc
+HybridGameplay,addUse,40,"uint64_t (*addUse)(void*,uint32_t itemId,HybridUseBefore,HybridUseAfter,void*)",Gameplay.inc
+HybridGameplay,addRate,48,"uint64_t (*addRate)(void*,uint32_t itemId,HybridRateRule,void*)",Gameplay.inc
+HybridGameplay,removeItem,56,"uint32_t (*removeItem)(void*,uint64_t handle)",Gameplay.inc
+HybridGameplay,attach,64,"uint32_t (*attach)(void*,HybridItemPoint)",Gameplay.inc
+HybridGameplay,request,72,"uint32_t (*request)(void*,const HybridItemUse*,HybridUseOriginal,void* originalContext)",Gameplay.inc
+HybridGameplay,rate,80,"float (*rate)(void*,const HybridItemUse*,float downstream)",Gameplay.inc
+HybridGameplay,confirm,88,"uint32_t (*confirm)(void*,uint64_t actor,uint32_t itemId)",Gameplay.inc
+HybridInventory,enable,16,HybridInventoryResult (*enable)(void* token),Inventory.inc / InventoryTotals.inc
+HybridInventory,getQuantity,24,"HybridInventoryResult (*getQuantity)(uint32_t id,uint32_t* total)",Inventory.inc / InventoryTotals.inc
+HybridInventory,getSlots,32,"HybridInventoryResult (*getSlots)(uint32_t id,HybridInventorySlot* out,uint32_t capacity,uint32_t* count)",Inventory.inc / InventoryTotals.inc
+HybridInventory,onQuantityChange,40,"uint64_t (*onQuantityChange)(void* token,uint32_t itemId,HybridInventoryFilter,void* context)",Inventory.inc / InventoryTotals.inc
+HybridInventory,onConsume,48,"uint64_t (*onConsume)(void* token,uint32_t itemId,HybridInventoryFilter,void* context)",Inventory.inc / InventoryTotals.inc
+HybridInventory,onSlotClear,56,"uint64_t (*onSlotClear)(void* token,uint32_t itemId,HybridInventoryFilter,void* context)",Inventory.inc / InventoryTotals.inc
+HybridInventory,onDetachedDecrease,64,"uint64_t (*onDetachedDecrease)(void* token,uint32_t itemId,HybridInventoryFilter,void* context)",Inventory.inc / InventoryTotals.inc
+HybridInventory,onInventoryChanged,72,"uint64_t (*onInventoryChanged)(void* token,uint32_t itemId,HybridInventoryObserver,void* context)",Inventory.inc / InventoryTotals.inc
+HybridInventory,remove,80,"uint32_t (*remove)(void* token,uint64_t handle)",Inventory.inc / InventoryTotals.inc
+HybridInventory,prepareReadOnly,88,HybridInventoryResult (*prepareReadOnly)(void* token),Inventory.inc / InventoryTotals.inc
+HybridInventory,onTotalChanged,96,"uint64_t (*onTotalChanged)(void*,uint32_t itemId,HybridTotalObserver,void* context)",Inventory.inc / InventoryTotals.inc
+HybridNativeRoutes,channels,16,uint32_t (*channels)(),NativeRoutes.inc / NativeRules.inc / Motion.inc / Decision.inc / TraceApi.inc / WindowTick.inc
+HybridNativeRoutes,select,24,"uint32_t (*select)(const HybridItemUse*,HybridNativeHandler)",NativeRoutes.inc / NativeRules.inc / Motion.inc / Decision.inc / TraceApi.inc / WindowTick.inc
+HybridNativeRoutes,reserve,32,uint32_t (*reserve)(void* token),NativeRoutes.inc / NativeRules.inc / Motion.inc / Decision.inc / TraceApi.inc / WindowTick.inc
+HybridNativeRoutes,release,40,"uint32_t (*release)(void* token,const HybridNativeBackend* optionalBackend)",NativeRoutes.inc / NativeRules.inc / Motion.inc / Decision.inc / TraceApi.inc / WindowTick.inc
+HybridNativeRoutes,activate,48,uint32_t (*activate)(),NativeRoutes.inc / NativeRules.inc / Motion.inc / Decision.inc / TraceApi.inc / WindowTick.inc
+HybridNativeRoutes,onMotionRequest,56,"uint32_t (*onMotionRequest)(void* token,HybridMotionObserver,void* context,uint32_t needsOriginalDuringStart)",NativeRoutes.inc / NativeRules.inc / Motion.inc / Decision.inc / TraceApi.inc / WindowTick.inc
+HybridNativeRoutes,motionReady,64,uint32_t (*motionReady)(void* token),NativeRoutes.inc / NativeRules.inc / Motion.inc / Decision.inc / TraceApi.inc / WindowTick.inc
+HybridNativeRoutes,bindMotion,72,"uint32_t (*bindMotion)(void* token,HybridMotionOriginal fallback)",NativeRoutes.inc / NativeRules.inc / Motion.inc / Decision.inc / TraceApi.inc / WindowTick.inc
+HybridNativeRoutes,prepare,80,uint32_t (*prepare)(void* token),NativeRoutes.inc / NativeRules.inc / Motion.inc / Decision.inc / TraceApi.inc / WindowTick.inc
+HybridNativeRoutes,observeUse,96,"uint32_t (*observeUse)(void*,HybridTraceObserver)",NativeRoutes.inc / NativeRules.inc / Motion.inc / Decision.inc / TraceApi.inc / WindowTick.inc
+HybridNativeRoutes,observeDecision,104,"uint32_t (*observeDecision)(void*,HybridDecisionObserver)",NativeRoutes.inc / NativeRules.inc / Motion.inc / Decision.inc / TraceApi.inc / WindowTick.inc
+HybridNativeRoutes,currentUse,112,uint32_t (*currentUse)(HybridUseContext*),NativeRoutes.inc / NativeRules.inc / Motion.inc / Decision.inc / TraceApi.inc / WindowTick.inc
+HybridNativeRoutes,addRules,120,"uint32_t (*addRules)(void* token,const HybridNativeRule*,uint32_t count)",NativeRoutes.inc / NativeRules.inc / Motion.inc / Decision.inc / TraceApi.inc / WindowTick.inc
+HybridNativeRoutes,observeCommonWindow,128,"uint32_t (*observeCommonWindow)(void* token,HybridWindowObserver,void* context)",NativeRoutes.inc / NativeRules.inc / Motion.inc / Decision.inc / TraceApi.inc / WindowTick.inc
+HybridArchives,reserve,16,"uint32_t (*reserve)(void* token,HybridArchiveAttach attach,void* context)",Archives.inc
+HybridArchives,state,24,HybridArchiveState (*state)(void* token),Archives.inc
+HybridPlayerInput,activate,16,HybridInputState (*activate)(void* token),PlayerInput.inc
+HybridPlayerInput,reserve,24,uint32_t (*reserve)(void* token),PlayerInput.inc
+HybridPlayerInput,bind,32,"uint32_t (*bind)(void* token,HybridInputUpdate wrapper,HybridInputUpdate* next)",PlayerInput.inc
+HybridGroundContact,sampleLocal,16,uint32_t (*sampleLocal)(HybridGroundSample* out),GroundContact.inc
+HybridItemDefinitions,inspect,24,"HybridLookupResult (*inspect)(const void* row,uint32_t bytes,HybridItemTraits* out)",ItemDefinition.inc
+HybridItemDefinitions,copyWithNoConsumeOnUse,32,"HybridLookupResult (*copyWithNoConsumeOnUse)(const void* row,uint32_t bytes,uint32_t enabled,void* dest,uint32_t capacity)",ItemDefinition.inc
+HybridItemDefinitions,copyAsKeyItem,40,"HybridLookupResult (*copyAsKeyItem)(const void* row,uint32_t bytes,void* dest,uint32_t capacity)",ItemDefinition.inc
+HybridNativeBackend,request,16,"uint8_t (*request)(void*,uint32_t,int32_t,uint32_t,uint8_t)",NativeRoutes.inc
+HybridNativeBackend,rate,24,float (*rate)(void*),NativeRoutes.inc
+HybridNativeBackend,text,32,"const wchar_t* (*text)(void* languageObject,uint32_t textId)",NativeRoutes.inc
+HybridNativeBackendV2,protects,40,uint32_t (*protects)(uint32_t),NativeRoutes.inc
+HybridNativeBackendV2,factor,48,uint32_t (*factor)(const HybridItemUse*),NativeRoutes.inc
+HybridNativeBackendV2,sample,56,"void (*sample)(const HybridItemUse*,float,float)",NativeRoutes.inc
+HybridNativeRule,denyRequest,16,uint32_t (*denyRequest)(uint32_t item),NativeRules.inc
+HybridNativeRule,fallbackText,24,const wchar_t* (*fallbackText)(uint32_t key),NativeRules.inc
+HybridNativeRule,selectMotion,32,"uint32_t (*selectMotion)(uint64_t actor,uint32_t requested)",NativeRules.inc
