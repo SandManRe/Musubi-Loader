@@ -4,7 +4,7 @@
 
 **Beta 1 开发者入口**　[从零编写插件](docs/TUTORIAL.md) · [接入规范](docs/SDK.md) · [API 参考](docs/API.md) · [类型与回调](docs/TYPES.md) · [接口索引 CSV](docs/API.csv)
 
-本次 Beta 1 更新交付开发文档和示例，沿用已验证的运行组件。目标游戏为 Steam 版 **1.28.0.8**，对应 nioh2.exe 的 ProductVersion 1.28.8.0。其他可执行文件版本未经验证。
+本次 Beta 1 更新交付开发文档和示例，沿用已验证的运行组件。目标游戏为 Steam 版 **1.28.08**，对应 nioh2.exe 的 ProductVersion 1.28.8.0。其他可执行文件版本未经验证。
 
 | 组件 | 当前版本 | 用途 |
 | --- | --- | --- |
