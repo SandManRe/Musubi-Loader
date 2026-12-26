@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 SandManRe
+
 #include "Hybrid.h"
 
 static uint32_t start(const HybridHost* host) {

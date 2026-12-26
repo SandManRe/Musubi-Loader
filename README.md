@@ -10,6 +10,12 @@
 
 本仓库从 Alpha 15.9.1 运行基线整理。15.9.2 是无尽深层的源码交接版本。游戏相关代码针对 Steam 1.28.8.0，其他可执行文件版本未经验证。
 
+## 选择入口
+
+- **插件作者**　从 [公开 SDK](sdk/) 和 [Hello 示例](examples/Hello/) 开始。它们使用 MIT，复制到独立项目时请一并保留 [MIT 声明](sdk/LICENSE)。
+- **核心贡献者**　先读[贡献规范](CONTRIBUTING.md)。Loader 负责加载，公共 API 管理共享服务。专属玩法由各 Mod 独立维护。
+- **玩家和整合包维护者**　请按[官方版本规范](RELEASES.md)核对发布来源、版本组合和文件摘要。仓库中的本地构建不会自动成为官方发行版。
+
 ## 构建与离线测试
 
 使用 Windows x64、PowerShell 7、Visual Studio 2026 Community，安装 C++ 桌面开发、Windows SDK 和 Visual Studio 的 CMake 工具。在仓库根目录执行
@@ -49,6 +55,18 @@ mods/
 
 原生插件运行在游戏进程中，请仅使用可信来源。若游戏目录已有 dinput8.dll，先确认代理归属和兼容方式。部署前退出游戏并备份原文件，回退时恢复整套匹配文件。仓库不含游戏及其他 Mod。
 
-## 许可
+## 许可与再分发
 
-Musubi 自有源码、示例与文档采用 [MIT](LICENSE)。MinHook 和 HDE 保留各自许可。分发时请一并保留[第三方声明](THIRD_PARTY.md)所列文件。
+[授权索引](LICENSE)按文件划分。各组件使用下表对应的许可。
+
+| 范围 | 许可 |
+| --- | --- |
+| loader/ 和 api/，含内部快照及目录内测试 | [MPL 2.0](LICENSES/MPL-2.0.txt) |
+| sdk/、examples/、项目文档、根目录构建与测试脚本 | [MIT](LICENSES/MIT.txt) |
+| vendor/minhook/ | [MinHook 与 HDE 原许可](vendor/minhook/LICENSE.txt) |
+
+独立插件可以自行选择许可证。仅使用 MIT 公开头文件接入时，请保留 MIT 声明。若复制了核心代码，还需按对应文件的许可处理。
+
+分发包含 MPL 代码的 DLL 时，请告知接收者如何及时取得该版本对应的 MPL 源码（包括实际修改），并保留适用许可及声明。可以随包附上对应源码压缩包，或提供可用的固定版本下载地址。仅在本地修改无需向项目提交 PR。详见 [MPL 第 3 节](https://www.mozilla.org/en-US/MPL/2.0/#responsibilities)和[第三方声明](THIRD_PARTY.md)。
+
+本次分层授权从 bf19f2b 之后的许可变更提交开始。原提交中已按 MIT 授予的权利继续有效。

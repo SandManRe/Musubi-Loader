@@ -1,21 +1,23 @@
-MIT License
-
+Musubi — Licensing by file
 Copyright (c) 2026 SandManRe
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+The following licenses apply to different files, not as alternatives for
+the entire repository. See the SPDX identifiers and license texts below.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+* loader/ (including its internal SDK snapshot) and api/ — MPL-2.0
+  This Source Code Form is subject to the terms of the Mozilla Public
+  License, v. 2.0. If a copy of the MPL was not distributed with this
+  file, You can obtain one at https://mozilla.org/MPL/2.0/.
+  Full text: LICENSES/MPL-2.0.txt
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+* sdk/ and examples/ — MIT
+  Project-authored documentation, build and test scripts, and repository
+  configuration outside loader/ and api/ are also MIT.
+  Full text and copyright notice: LICENSES/MIT.txt
+
+* vendor/minhook/ — original MinHook and HDE terms.
+  See vendor/minhook/LICENSE.txt and THIRD_PARTY.md.
+
+License texts and third-party notices retain their original terms.
+This allocation applies from the licensing change following bf19f2b.
+It does not revoke permissions already granted under earlier licenses.

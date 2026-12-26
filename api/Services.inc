@@ -1,3 +1,8 @@
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
 // Included inside Api.cpp's private namespace. The same gate protects plugin state
 // and subscriptions. Never invoke plugin code while holding it.
 struct Listener {
