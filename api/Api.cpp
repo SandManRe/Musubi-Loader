@@ -59,7 +59,7 @@ bool running, pumping;
 uint32_t earlyThrough=0;
 const char* labels[] = {"missing","waiting","starting","accepted","ready","failed","blocked"};
 
-constexpr char apiVersion[]="1.16.1";
+constexpr char apiVersion[]="1.19.0";
 uint64_t bootTick{};
 void dirtySnapshot();
 void updateTasks(Entry& e);

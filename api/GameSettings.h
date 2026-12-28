@@ -49,9 +49,12 @@ inline uint32_t button(HybridPadAction action) {
     if (mode>6) mode=option(0xB8C0);
     return center(action,mode,mode==6 ? option(action==A::Menu?0x154:0x150) : 0);
 }
-inline int32_t voiceLevel() {
-    auto v=option(0xA8);
-    return v<=10 ? static_cast<int32_t>(v) : -1;
+inline int32_t level(uint32_t v) { return v<=10 ? static_cast<int32_t>(v) : -1; }
+inline int32_t style(uint32_t v) { return v<=1 ? static_cast<int32_t>(v) : -1; }
+inline int32_t voiceLevel() { return level(option(0xA8)); }
+inline int32_t bgmLevel() { return level(option(0xA0)); }
+inline int32_t seLevel() { return level(option(0xA4)); }
+inline int32_t controllerStyle() { return style(option(0xFC)); }
 }
-}
-inline const HybridGameSettings gameSettings{sizeof(HybridGameSettings),1,settings::button,settings::voiceLevel};
+inline const HybridGameSettings gameSettings{sizeof(HybridGameSettings),1,settings::button,
+    settings::voiceLevel,settings::bgmLevel,settings::seLevel,settings::controllerStyle};

@@ -4,13 +4,21 @@
 
 **Beta 1 开发者入口**　[从零编写插件](docs/TUTORIAL.md) · [接入规范](docs/SDK.md) · [API 参考](docs/API.md) · [类型与回调](docs/TYPES.md) · [接口索引 CSV](docs/API.csv)
 
-本次 Beta 1 更新交付开发文档和示例，沿用已验证的运行组件。目标游戏为 Steam 版 **1.28.08**，对应 nioh2.exe 的 ProductVersion 1.28.8.0。其他可执行文件版本未经验证。
+当前源码包含 MusubiAPI 1.19.0。目标游戏为 Steam 版 **1.28.08**，对应 nioh2.exe 的 ProductVersion 1.28.8.0。其他可执行文件版本未经验证。
 
 | 组件 | 当前版本 | 用途 |
 | --- | --- | --- |
 | [Loader](loader/) · dinput8.dll | 2.0-alpha15.0 | 转发 DirectInput，发现并登记插件 |
-| [MusubiAPI.dll](api/) | 1.16.1 | 管理依赖、生命周期、任务、诊断与共享游戏服务 |
+| [MusubiAPI.dll](api/) | 1.19.0 | 管理依赖、生命周期、任务、诊断与共享游戏服务 |
 | [公开 SDK](sdk/Hybrid.h) | ABI 1 | 提供插件描述符、宿主和服务表，保留 Hybrid 类型名 |
+
+## 从 1.16.1 升级
+
+- 1.17.0 扩展游戏设置查询，提供背景音乐音量、音效音量和手柄图标样式。
+- 1.18.0 增加[共享手柄输入](docs/API.md#hybridgamepad)，多个插件可以按阶段处理同一次输入。
+- 1.19.0 增加[快捷键注册](docs/API.md#hybridshortcuts)，支持组合键、按下、短按、长按、禁用和冲突检测。只有主动注册的动作参与管理。游戏原生拍照等自定义组合需手动避开。
+
+插件 ABI 保持为 1。旧插件仍可使用原有接口。新插件可通过 `HybridGetShortcuts` 判断宿主是否支持快捷键服务。加载器版本保持不变。
 
 ## 编译第一个插件
 

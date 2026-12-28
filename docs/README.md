@@ -1,6 +1,6 @@
 # Musubi SDK · Beta 1
 
-目标环境为 Windows x64、MusubiAPI 1.16.1、ABI 1。
+目标环境为 Windows x64、MusubiAPI 1.19.0、ABI 1。
 
 - [开发教程](TUTORIAL.md) 从 Hello 到自己的插件，学习异步启动与依赖。
 - [接入规范](SDK.md) 核对清单、入口和生命周期。

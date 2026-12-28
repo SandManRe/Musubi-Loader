@@ -106,13 +106,16 @@ uint32_t dispatchHook(void* token,const char* point,const void* data,uint32_t by
 #include "Diagnostics.inc"
 #include "Archives.inc"
 #include "ItemDefinition.inc"
-const HybridServices services{sizeof(HybridServices),1,subscribe,publish,provide,getInterface,claimHook,dispatchHook,&registry,&lifecycleService,&gameSettings,&taskService,&paths::table,&diagnostics::table,&roster::service,&hookQuery::service,&textRoute::service,&gameplay::service,&inventory::service,&nativeRoutes::service,&archives::service,&playerInput::service,&groundContact::service,&itemDefinition::service};
+#include "Shortcuts.inc"
+#include "Gamepad.inc"
+const HybridServices services{sizeof(HybridServices),1,subscribe,publish,provide,getInterface,claimHook,dispatchHook,&registry,&lifecycleService,&gameSettings,&taskService,&paths::table,&diagnostics::table,&roster::service,&hookQuery::service,&textRoute::service,&gameplay::service,&inventory::service,&nativeRoutes::service,&archives::service,&playerInput::service,&groundContact::service,&itemDefinition::service,&gamepad::service,&shortcuts::service};
 
 // Snapshot only listeners that were ready when the transition happened.
 struct StateNotice { Listener target; const char* id; HybridState value; };
 std::deque<StateNotice> notices;
 bool deliveringStates;
 void queueState(const Entry& e) {
+    gamepad::changed(e);shortcuts::changed(e);
     if (e.state==Ready) {
         for (auto& w:watches)
             if (w.owner==&e || w.target==&e) scheduleReady(w);

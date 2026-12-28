@@ -1,13 +1,13 @@
 # Musubi API 参考 · Beta 1
 
-适用 Windows x64 · MusubiAPI 1.16.1 · ABI 1 · [源码基线 5b3dc81](https://github.com/SandManRe/Musubi-Loader/tree/5b3dc812f52f4a6f670d9a9b054027b44f85b59d)。Beta 1 是文档阶段。游戏版本按玩家界面写 1.28.08，旧头文件中的 1.28.8.0 对应 EXE ProductVersion。游戏专用能力在其他镜像或离线宿主可能不可用。
+适用 Windows x64 · MusubiAPI 1.19.0 · ABI 1 · [对应 SDK](../sdk/Hybrid.h)。游戏版本按玩家界面写 1.28.08，旧头文件中的 1.28.8.0 对应 EXE ProductVersion。游戏专用能力在其他镜像或离线宿主可能不可用。
 
 [从 Hello 开始](TUTORIAL.md) · [声明及布局](TYPES.md) · [全部函数 CSV](API.csv) · [事件和宿主入口](#contracts)
 
 ## 先看调用方向
 
 - 插件向 Loader 导出 `extern "C" __declspec(dllexport) const HybridPlugin* MusubiQueryV1()`。返回稳定描述符，无法提供时返回 nullptr。历史 HybridQueryV1 仅供兼容。宿主调用 plugin->start，插件通过 host 访问服务。旧后端及规则三张表由适配器或插件实现，供框架回调。
-- 下文收录 100 个函数指针成员，含插件 start、宿主函数、公共服务、16 个子服务和三张后端或规则表。成员声明直接来自头文件，别名形式可在 TYPES.md 搜索。表内字节数由 MSVC x64 实测 offsetof 加成员长度。优先检查宿主 abi=1，以及每张服务表 version=1。HybridNativeBackendV2 另有版本规则，nativeRoutes->backendVersion 在该表 size 至少 84 时读取。
+- 下文收录 109 个函数指针成员，含插件 start、宿主函数、公共服务、18 个子服务和三张后端或规则表。成员声明直接来自头文件，别名形式可在 TYPES.md 搜索。表内字节数由 MSVC x64 实测 offsetof 加成员长度。优先检查宿主 abi=1，以及每张服务表 version=1。HybridNativeBackendV2 另有版本规则，nativeRoutes->backendVersion 在该表 size 至少 84 时读取。
 - 访问 registry->find 需要按顺序检查 host 非空、size 至少 48、ABI 匹配、services 非空且 size 至少 64、服务版本、registry 非空且 size 至少 24、注册表版本及 find 指针。每一级都按本级的 size 判断。原始 SDK 中 static_assert 用于检查本地布局，不能替代运行时检查。
 
 ## 所有接口的共同约定
@@ -47,6 +47,8 @@
 |[HybridPlayerInput](#hybridplayerinput)|玩家输入|`services->playerInput`|168|
 |[HybridGroundContact](#hybridgroundcontact)|地面观测|`services->groundContact`|176|
 |[HybridItemDefinitions](#hybriditemdefinitions)|物品定义副本|`services->itemDefinitions`|184|
+|[HybridGamepad](#hybridgamepad)|共享手柄输入|`services->gamepad`|192|
+|[HybridShortcuts](#hybridshortcuts)|手柄快捷键注册与改键|`services->shortcuts`|200|
 |[HybridNativeBackend](#hybridnativebackend)|旧后端 V1|`插件或适配器实现`|—|
 |[HybridNativeBackendV2](#hybridnativebackendv2)|旧后端 V2|`插件或适配器实现`|—|
 |[HybridNativeRule](#hybridnativerule)|原生规则回调|`插件或适配器实现`|—|
@@ -135,12 +137,22 @@
 
 即取即用，不缓存为永久配置。离线宿主或游戏数据未建立时要处理不可用值。
 
-实现依据　[GameSettings.h](https://github.com/SandManRe/Musubi-Loader/blob/5b3dc812f52f4a6f670d9a9b054027b44f85b59d/api/GameSettings.h)
+实现位于源码目录的 api/GameSettings.h。
 
 |成员|当前表至少需要的字节数|声明与行为|
 |---|---:|---|
 |`button`|16|`uint32_t (*button)(HybridPadAction)`<br>传 Confirm、Cancel、Menu 或 View，返回当前 XInput 键位掩码，0 表示不可用。它不报告按下状态。|
 |`voiceLevel`|24|`int32_t (*voiceLevel)()`<br>读取语音音量级别 0 至 10，-1 表示不可用。0 是有效静音设置。|
+|`bgmLevel`|32|`int32_t (*bgmLevel)()`<br>背景音乐音量 0 至 10，0 静音，-1 不可用。|
+|`seLevel`|40|`int32_t (*seLevel)()`<br>音效音量 0 至 10，0 静音，-1 不可用。|
+|`controllerStyle`|48|`int32_t (*controllerStyle)()`<br>手柄提示图标风格。0 为 PlayStation，1 为 Xbox，-1 不可用。与设备类型、确认键映射独立。|
+
+后三项从 MusubiAPI 1.17.0 起作为 v1 可选扩展提供。先确认 `services->size >= 80`，再检查设置表的版本、对应成员的最小长度和函数指针。旧版表长为 24 字节，继续使用已有功能。不要用新版结构体的总长度判断旧成员是否可用。
+
+```cpp
+const auto* s = services && services->size >= 80 ? services->settings : nullptr;
+int se = s && s->version == 1 && s->size >= 40 && s->seLevel ? s->seLevel() : -1;
+```
 
 [回到索引](#index)
 
@@ -453,3 +465,37 @@
 |`void MusubiRunV1()`|首次有效调用检测依赖环并推进启动，随后准备游戏服务。无返回值，不等待所有异步插件 Ready。|
 
 宿主查询使用 HybridQuery。HybridBoot、HybridRegister、HybridRegisterPackage、HybridRun 分别是上述导出对应的函数指针类型。普通插件只实现查询入口和描述符里的 start。
+
+<a id="hybridgamepad"></a>
+### HybridGamepad
+
+MusubiAPI 1.18.0 起提供可选的 XInput 处理服务。已有的 PlayerInput 事件保持原有时序。新服务仅在首次有效注册时安装，处理游戏主程序对 xinput1_4 的 XInputGetState 调用。插件自行轮询时读取未经过该服务处理的输入。
+
+注册前检查 host 长度至少 48、services 版本 1 且长度至少 192。gamepad 版本应为 1，长度至少 16，bind 非空。传入插件 token、阶段、回调和上下文。成功返回 1。同一插件在同一阶段只能注册一个回调，重复注册相同参数视为成功。最多 32 个注册，按阶段执行，同阶段按注册顺序执行。回调和上下文必须在进程内常驻。仅 Ready 插件参与。
+
+1. Capture 查询输入占用。返回 0 放行，1 取消手势但允许游戏接收按键，2 取消手势并让游戏收到中立状态。多个结果取最大值，状态修改丢弃。
+2. Capture 结束后，宿主先匹配已注册的快捷键，再调用 Gesture 回调。已消费的触发键不会传给后续回调。Gesture 可自行处理短按和长按。取消或断连时 cancelled 为 1，插件应清空手势状态，此时修改被丢弃。正常时可修改按键与包号，返回 XInput 结果码。
+3. Output 最后处理改键、屏蔽与注入，返回 XInput 结果码。完全屏蔽时不调用。
+
+回调运行在读取手柄的线程中，应快速返回，禁止保存帧指针。不能在回调里执行耗时操作。优先在游戏线程再次核对角色、前台、场景和可用性。缺少该服务的旧 API 仍能使用插件原有的兼容路径，但独立接管相同手柄入口的旧插件可能彼此影响。
+
+<a id="hybridshortcuts"></a>
+### HybridShortcuts
+
+从 1.19.0 开始提供。ABI 1 不变。[类型定义](TYPES.md#hybridshortcuts)中的 HybridGetShortcuts 先检查服务表长度和版本。旧宿主返回空指针，插件可以继续走 1.18 的 HybridGamepad 或自己的旧输入路径。注册成功后应关闭同一动作的旧监听。
+
+```cpp
+// 在初始化期间注册一次。示例只允许第一个手柄，实际插件还应检查游戏场景。
+auto keys=HybridGetShortcuts(host->services);
+HybridShortcut def{sizeof def,0,0,HybridPadAction::View,HybridShortcutKind::Tap,
+    350,1,"ReturnToShrine",[](void*,uint32_t i)->uint64_t{return i==0?1:0;},nullptr};
+auto handle=keys?keys->add(host->token,&def):0;
+// 保存 keys 和 handle，在插件自己的更新回调中领取，执行前复核场景。
+// if(handle && keys->take(host->token,handle,0,1)) { ... }
+```
+
+- add 返回非零句柄。最多注册 32 个动作。id 在本插件内唯一，使用 1–47 个 ASCII 字母、数字、下划线或连字符。插件 Ready 后才参与匹配。scope 在输入线程执行，须快速返回，context 在注册后保持有效。返回 0 暂停，非零值标识场景。换角色、切场景时应变更该值。
+- modifiers 使用 XInput 位，加 LT 0x10000 和 RT 0x20000，扳机阈值为 30。trigger 选择一个物理位并将 logical 置零，或 trigger 置零并指定逻辑按钮。Press 阈值为 0，Tap 和 Hold 使用 50–10000 毫秒。完全匹配才触发，多按其他键取消。consume 为 1 时只屏蔽触发键。手动改键按 Menu/View、面键、方向键、其余键的顺序确定触发键，同组取最低位。
+- take 仅限注册者，手柄索引为 0–3。每个动作每个手柄暂存一次事件，最长 500 毫秒。捕获输入、断开、场景变化会取消待领取事件。
+- count 和 get 枚举就绪动作，索引从 0 开始。先填 info.size。设置界面使用自己的有效 token 调用 set，允许跨插件调整已注册动作。Physical 传非零掩码，Default 和 Disabled 传 0。成功后按插件和动作 ID 保存到游戏根目录 MusubiHotkeys.ini 的 Gamepad 节。恢复默认删除对应项。
+- 完全相同的组合返回 Conflict，写入失败返回 Storage，均保留旧设置。映射变更引起冲突时双方暂停，info.conflict 给出另一方句柄。服务不识别原版拍照、旧插件私有监听或组合的子集冲突。

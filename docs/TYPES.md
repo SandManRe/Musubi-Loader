@@ -40,6 +40,8 @@
 [HybridGroundContact](#hybridgroundcontact) ·
 [HybridItemTraits](#hybriditemtraits) ·
 [HybridItemDefinitions](#hybriditemdefinitions) ·
+[HybridGamepad](#hybridgamepad) ·
+[HybridShortcuts](#hybridshortcuts) ·
 [HybridServices](#hybridservices) ·
 [HybridHost](#hybridhost) ·
 [HybridPlugin](#hybridplugin) ·
@@ -183,6 +185,10 @@ struct HybridGameSettings {
     uint32_t size,version;
     uint32_t (*button)(HybridPadAction); // XInput mask, 0 if unavailable
     int32_t (*voiceLevel)(); // 0..10, -1 unavailable
+    // Optional v1 tail. Check size and function pointer before use.
+    int32_t (*bgmLevel)(); // size >= 32, 0..10, -1 unavailable
+    int32_t (*seLevel)(); // size >= 40, 0..10, -1 unavailable
+    int32_t (*controllerStyle)(); // size >= 48, 0 PlayStation, 1 Xbox, -1 unavailable
 };
 ```
 
@@ -652,6 +658,70 @@ struct HybridItemDefinitions {
 };
 ```
 
+<a id="hybridgamepad"></a>
+### HybridGamepad
+
+```cpp
+// Optional game-facing XInput pipeline. ABI layout matches XINPUT_STATE.
+struct HybridPadState {
+    uint32_t packet;
+    uint16_t buttons;
+    uint8_t lt,rt;
+    int16_t lx,ly,rx,ry;
+};
+enum class HybridPadPhase:uint32_t { Capture=1, Gesture=2, Output=3 };
+// Capture returns 1 to cancel gestures or 2 to also neutralize game input.
+// Gesture receives cancelled=1 for blocked input or disconnect and must reset.
+// Output runs last. Gesture and Output return the XInput result code.
+using HybridPadFilter=uint32_t(*)(void* context,uint32_t index,HybridPadState* state,
+                                  uint32_t result,uint32_t cancelled);
+struct HybridGamepad {
+    uint32_t size,version;
+    // One process-resident registration per owner/phase. Only Ready owners run.
+    uint32_t (*bind)(void* token,HybridPadPhase phase,HybridPadFilter filter,void* context);
+};
+static_assert(sizeof(HybridPadState)==16 && sizeof(HybridGamepad)==16);
+```
+
+<a id="hybridshortcuts"></a>
+### HybridShortcuts
+
+[注册与使用](API.md#hybridshortcuts) · [HybridGetShortcuts](../sdk/Hybrid.h)
+
+```cpp
+// Optional v1. Physical masks use XInput buttons plus LT=0x10000, RT=0x20000.
+enum class HybridShortcutKind:uint32_t { Press=1,Tap=2,Hold=3 };
+enum class HybridShortcutMode:uint32_t { Default=0,Physical=1,Disabled=2 };
+enum class HybridShortcutResult:uint32_t { Invalid,Ok,Conflict,Storage };
+using HybridShortcutScope=uint64_t(*)(void*,uint32_t controller); // zero disables, change invalidates pending input
+struct HybridShortcut {
+    uint32_t size,modifiers,trigger; // trigger is one physical bit, or zero for logical
+    HybridPadAction logical;
+    HybridShortcutKind kind;
+    uint32_t thresholdMs,consume; // 0 or 1, suppress trigger only
+    const char* id; // stable per plugin, ASCII identifier
+    HybridShortcutScope scope;
+    void* context;
+};
+struct HybridShortcutInfo {
+    uint32_t size,handle,mask,conflict; // conflict is the other handle or zero
+    HybridShortcutMode mode;
+    HybridShortcutKind kind;
+    HybridPadAction logical;
+    uint32_t thresholdMs,consume;
+    char owner[128],id[48];
+};
+struct HybridShortcuts {
+    uint32_t size,version;
+    uint32_t (*add)(void* token,const HybridShortcut*);
+    uint32_t (*count)();
+    uint32_t (*get)(uint32_t index,HybridShortcutInfo*);
+    HybridShortcutResult (*set)(void* token,uint32_t handle,HybridShortcutMode,uint32_t physicalMask);
+    uint32_t (*take)(void* token,uint32_t handle,uint32_t controller,uint64_t scope);
+};
+static_assert(sizeof(HybridShortcuts)==48 && sizeof(HybridShortcut)==56 && sizeof(HybridShortcutInfo)==212);
+```
+
 <a id="hybridservices"></a>
 ### HybridServices
 
@@ -682,6 +752,8 @@ struct HybridServices {
     const HybridPlayerInput* playerInput; // 1.14.0, size >= 168
     const HybridGroundContact* groundContact; // 1.15.0, size >= 176
     const HybridItemDefinitions* itemDefinitions; // 1.15.9, size >= 184
+    const HybridGamepad* gamepad; // 1.18.0, size >= 192
+    const HybridShortcuts* shortcuts; // 1.19.0, size >= 200
 };
 ```
 

@@ -18,6 +18,9 @@ HybridLifecycle,listen,24,"uint64_t (*listen)(void* token,HybridMilestone event,
 HybridLifecycle,cancel,32,"uint32_t (*cancel)(void* token,uint64_t handle)",Lifecycle.inc
 HybridGameSettings,button,16,uint32_t (*button)(HybridPadAction),GameSettings.h
 HybridGameSettings,voiceLevel,24,int32_t (*voiceLevel)(),GameSettings.h
+HybridGameSettings,bgmLevel,32,int32_t (*bgmLevel)(),GameSettings.h
+HybridGameSettings,seLevel,40,int32_t (*seLevel)(),GameSettings.h
+HybridGameSettings,controllerStyle,48,int32_t (*controllerStyle)(),GameSettings.h
 HybridTasks,runAsync,16,"HybridTaskHandle (*runAsync)(void* token,HybridTaskFn fn,void* data)",Tasks.inc
 HybridTasks,runDelayed,24,"HybridTaskHandle (*runDelayed)(void* token,uint32_t delayMs,HybridTaskFn fn,void* data)",Tasks.inc
 HybridTasks,runPeriodic,32,"HybridTaskHandle (*runPeriodic)(void* token,uint32_t intervalMs,HybridTaskFn fn,void* data)",Tasks.inc
@@ -90,6 +93,7 @@ HybridGroundContact,sampleLocal,16,uint32_t (*sampleLocal)(HybridGroundSample* o
 HybridItemDefinitions,inspect,24,"HybridLookupResult (*inspect)(const void* row,uint32_t bytes,HybridItemTraits* out)",ItemDefinition.inc
 HybridItemDefinitions,copyWithNoConsumeOnUse,32,"HybridLookupResult (*copyWithNoConsumeOnUse)(const void* row,uint32_t bytes,uint32_t enabled,void* dest,uint32_t capacity)",ItemDefinition.inc
 HybridItemDefinitions,copyAsKeyItem,40,"HybridLookupResult (*copyAsKeyItem)(const void* row,uint32_t bytes,void* dest,uint32_t capacity)",ItemDefinition.inc
+HybridGamepad,bind,16,"uint32_t (*bind)(void* token,HybridPadPhase phase,HybridPadFilter filter,void* context)",Gamepad.inc
 HybridNativeBackend,request,16,"uint8_t (*request)(void*,uint32_t,int32_t,uint32_t,uint8_t)",NativeRoutes.inc
 HybridNativeBackend,rate,24,float (*rate)(void*),NativeRoutes.inc
 HybridNativeBackend,text,32,"const wchar_t* (*text)(void* languageObject,uint32_t textId)",NativeRoutes.inc
@@ -99,3 +103,8 @@ HybridNativeBackendV2,sample,56,"void (*sample)(const HybridItemUse*,float,float
 HybridNativeRule,denyRequest,16,uint32_t (*denyRequest)(uint32_t item),NativeRules.inc
 HybridNativeRule,fallbackText,24,const wchar_t* (*fallbackText)(uint32_t key),NativeRules.inc
 HybridNativeRule,selectMotion,32,"uint32_t (*selectMotion)(uint64_t actor,uint32_t requested)",NativeRules.inc
+HybridShortcuts,add,16,"uint32_t (*add)(void* token,const HybridShortcut*)",Shortcuts.inc
+HybridShortcuts,count,24,"uint32_t (*count)()",Shortcuts.inc
+HybridShortcuts,get,32,"uint32_t (*get)(uint32_t index,HybridShortcutInfo*)",Shortcuts.inc
+HybridShortcuts,set,40,"HybridShortcutResult (*set)(void* token,uint32_t handle,HybridShortcutMode,uint32_t physicalMask)",Shortcuts.inc
+HybridShortcuts,take,48,"uint32_t (*take)(void* token,uint32_t handle,uint32_t controller,uint64_t scope)",Shortcuts.inc
