@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+#include <winver.h>
+#include "Version.h"
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION MUSUBI_API_VERSION_NUMBERS
+ PRODUCTVERSION MUSUBI_API_VERSION_NUMBERS
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "FileDescription", "Musubi Archive Cleanup"
+            VALUE "FileVersion", MUSUBI_API_VERSION
+            VALUE "OriginalFilename", "MusubiArchiveCleanup.exe"
+            VALUE "ProductName", "Musubi Archive Cleanup"
+            VALUE "ProductVersion", MUSUBI_API_VERSION
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END

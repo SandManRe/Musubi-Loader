@@ -1,6 +1,6 @@
 # Musubi SDK 接入约定 · ABI 1
 
-适用于新建 Windows x64 原生插件。以下约定以 API 1.19.0 和公开 sdk/Hybrid.h 为准。旧插件的查询入口和保留字段保持兼容。
+适用于新建 Windows x64 原生插件。以下约定以 API 2.0.0 和公开 sdk/Hybrid.h 为准。旧插件的查询入口和保留字段保持兼容。
 
 ## 插件包
 
@@ -51,3 +51,7 @@ Id 唯一，大小写与代码声明完全相同。建议使用简短 ASCII 标�
 ## 最小验收
 
 在仓库或开发包根目录运行 examples/Hello/Build.ps1。确认能加载 DLL、解析查询入口、正常完成、缺少可选能力时降级、错误 ABI 时拒绝。接入真实 Musubi 后用同一 PID 的日志和状态核对 Ready，再单独验证插件实际功能。
+
+## 资源包
+
+参阅 [HybridArchives 接入指南](ARCHIVES.md)，了解文件布局、登记、读取、冲突、退出和回退。

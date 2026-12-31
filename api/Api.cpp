@@ -3,6 +3,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+#include <bit>
+#include <sstream>
 #include "Extension.h"
 #include "HybridEventsV1.hpp"
 #include <windows.h>
@@ -32,6 +34,92 @@
 #pragma comment(lib,"ole32.lib")
 #pragma comment(lib,"uuid.lib")
 
+namespace archiveFormat {
+namespace fs = std::filesystem;
+using U = uint32_t;
+using Q = uint64_t;
+using Bytes = std::vector<unsigned char>;
+static_assert(std::endian::native == std::endian::little);
+
+void check(bool ok, const char* message) {
+    if (!ok) throw std::runtime_error(message);
+}
+
+template<class T> void put(Bytes& b, size_t offset, T value) {
+    check(offset <= b.size() && sizeof(T) <= b.size() - offset, "field outside directory");
+    std::memcpy(b.data() + offset, &value, sizeof(T));
+}
+
+void appendString(Bytes& b, const std::string& s) {
+    b.insert(b.end(), s.begin(), s.end());
+    b.push_back(0);
+}
+
+Q aligned(Q n) { return (n + 2047) & ~Q(2047); }
+
+std::string canonicalName(const std::wstring& input) {
+    check(!input.empty() && input.size() <= 240, "invalid name length");
+    std::string name = "/";
+    for (wchar_t ch : input) {
+        if (ch >= L'a' && ch <= L'z') ch -= 32;
+        check((ch >= L'A' && ch <= L'Z') || (ch >= L'0' && ch <= L'9') ||
+              ch == L'_' || ch == L'-' || ch == L'/' || ch == L'.', "non-portable name");
+        name.push_back(static_cast<char>(ch));
+    }
+    check(!name.ends_with('/') && name.find("//") == std::string::npos &&
+          name.find("/.") == std::string::npos, "invalid name component");
+    return name;
+}
+
+struct Item {
+    std::string name;
+    fs::path path;
+    U size;
+    Q offset;
+};
+
+struct Pack {
+    Bytes directory, load, order;
+    Q length{};
+    explicit Pack(std::vector<Item>& items) {
+        const U n = static_cast<U>(items.size());
+        check(n && n <= 65535, "invalid lab item count");
+        directory.resize(32 + 32 * n);
+        put(directory, 0, U(0x3030334b)); // K300
+        put(directory, 8, Q(n));
+        put(directory, 24, Q(2048));
+        length = aligned(directory.size());
+        load.resize(4 + 12 * n);
+        put(load, 0, n);
+        order.resize(40 + 12 * n);
+        put(order, 0, U(0x4f4d464c)); // LFMO
+        put(order, 4, U(1));
+        put(order, 8, n);
+        put(order, 12, U(32));
+        put(order, 16, U(40));
+        put(order, 20, U(order.size()));
+        put(order, 36, U(order.size()));
+        appendString(order, "archive_20.cpp");
+        put(order, 24, U(order.size()));
+        for (U i = 0; i < n; ++i) {
+            auto& item = items[i];
+            item.offset = length;
+            put(directory, 32 + 32*i, length);
+            put(directory, 40 + 32*i, Q(item.size));
+            put(directory, 48 + 32*i, Q(item.size));
+            length += aligned(item.size);
+            put(load, 4 + 12*i, i);
+            put(load, 8 + 12*i, item.size);
+            put(load, 12 + 12*i, U(0x2e2e0000));
+            put(order, 44 + 12*i, i);
+            put(order, 48 + 12*i, U(order.size()));
+            appendString(order, item.name);
+        }
+        put(directory, 16, length);
+    }
+};
+
+}
 namespace {
 struct TaskOutcome { HybridTaskHandle handle{}; HybridTaskState state{}; };
 struct Entry {
@@ -59,7 +147,8 @@ bool running, pumping;
 uint32_t earlyThrough=0;
 const char* labels[] = {"missing","waiting","starting","accepted","ready","failed","blocked"};
 
-constexpr char apiVersion[]="1.19.0";
+#include "Version.h"
+constexpr char apiVersion[]=MUSUBI_API_VERSION;
 uint64_t bootTick{};
 void dirtySnapshot();
 void updateTasks(Entry& e);

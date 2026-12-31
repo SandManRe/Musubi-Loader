@@ -18,10 +18,11 @@ std::atomic<State> phase{State::None};
 std::atomic<DWORD> dispatcher{};
 HANDLE dispatched{};
 static_assert(offsetof(HybridServices,archives)==152);
+#include "Package.inc"
 uint32_t reserve(void* token,HybridArchiveAttach fn,void* ctx){
     std::lock_guard lock(gate);
     auto e=live(token);
-    if(!fn || sealed || !e || e->state!=Starting || e->meta.earlyOrder)return 0;
+    if((e && batches.count(e->id)) || !fn || sealed || !e || e->state!=Starting || e->meta.earlyOrder)return 0;
     for(auto& r:requests)if(r.owner==e)return 0;
     requests.push_back({e,fn,ctx});
     phase=State::Reserved;
@@ -30,9 +31,11 @@ uint32_t reserve(void* token,HybridArchiveAttach fn,void* ctx){
 State state(void* token){
     std::lock_guard lock(gate);
     for(auto& r:requests)if(r.owner==token)return phase.load();
+    for(auto& [id,b]:batches)if(b.request.owner==token)return phase.load();
     return State::None;
 }
-const HybridArchives service{sizeof(HybridArchives),1,reserve,state};
+#include "Effects.inc"
+const HybridArchives service{sizeof(HybridArchives),1,reserve,state,submit,locate,copyResource,nativeKeys::query,effects::acquire,effects::release,effects::parse,effects::bind,effects::resolve};
 bool relevant(const wchar_t* path){
     if(!path)return false;
     auto leaf=path;
@@ -64,6 +67,14 @@ HANDLE WINAPI first(LPCWSTR path,DWORD access,DWORD share,LPSECURITY_ATTRIBUTES 
         if(phase.compare_exchange_strong(expected,State::Dispatching)){
             dispatcher=GetCurrentThreadId();
             logger("archive-first","request");
+            if(!batches.empty()){
+                bool ok=current()==first && dispatchPackages(path);
+                if(!replace(first,original)){next=nullptr;phase=State::Conflict;}
+                else phase=ok?State::Transferred:State::Failed;
+                logger("archive-dispatched",phase==State::Transferred?"packages-ready":"packages-failed");
+                SetEvent(dispatched);
+                if(!TrySubmitThreadpoolCallback(notify,nullptr,nullptr))logger("archive-error","notify-failed");
+            }else{
             bool invoke=false;
             {
                 std::lock_guard lock(gate);
@@ -89,6 +100,7 @@ HANDLE WINAPI first(LPCWSTR path,DWORD access,DWORD share,LPSECURITY_ATTRIBUTES 
                 if(!TrySubmitThreadpoolCallback(notify,nullptr,nullptr))logger("archive-error","notify-failed");
             }
             SetEvent(dispatched);
+            }
         }else if(expected==State::Dispatching){
             // A cached call can still reach this shim after the import was restored.
             if(dispatcher==GetCurrentThreadId()){SetLastError(ERROR_BUSY);return INVALID_HANDLE_VALUE;}
@@ -106,16 +118,25 @@ HANDLE WINAPI first(LPCWSTR path,DWORD access,DWORD share,LPSECURITY_ATTRIBUTES 
     return call(path,access,share,sa,creation,flags,file);
 }
 void arm(uintptr_t image){
+    bool conflict=false,valid=true;
     {
         std::lock_guard lock(gate);
         if(sealed)return;
         sealed=true;
         for(auto& r:requests)if(r.owner->state==Accepted){
-            if(provider.owner){phase=State::Conflict;logger("archive-error","multiple-providers");return;}
+            if(provider.owner)conflict=true;
             provider=r;
         }
-        if(!provider.owner){phase=State::None;return;}
+        conflict=conflict||(provider.owner&&!batches.empty());
+        valid=completePlan();
     }
+    if(!image){phase=(batches.empty()&&!provider.owner)?State::None:State::Unsupported;return;}
+    if(!cache::prepare(!conflict&&valid&&!batches.empty())){
+        phase=State::Failed;return;
+    }
+    if(conflict){phase=State::Conflict;logger("archive-error","multiple-providers");return;}
+    if(!valid){phase=State::Failed;logger("archive-error","inactive-provider");return;}
+    if(batches.empty()&&!provider.owner){phase=State::None;return;}
 #ifdef ARCHIVE_FIXTURE
     (void)image;
     slot=&fakeSlot;

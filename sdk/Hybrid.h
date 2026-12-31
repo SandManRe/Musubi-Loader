@@ -299,7 +299,7 @@ struct HybridNativeRoutes {
     uint32_t (*observeCommonWindow)(void* token,HybridWindowObserver,void* context);
 };
 static_assert(offsetof(HybridNativeRoutes,prepare)==72 && offsetof(HybridNativeRoutes,observeUse)==88 && offsetof(HybridNativeRoutes,observeDecision)==96 && offsetof(HybridNativeRoutes,currentUse)==104 && offsetof(HybridNativeRoutes,addRules)==112 && offsetof(HybridNativeRoutes,observeCommonWindow)==120 && sizeof(HybridNativeRoutes)==128 && sizeof(HybridNativeBackend)==32);
-// Exclusive synchronous handoff. Reserve during initial start, remain Accepted,
+// Legacy reserve only: exclusive synchronous handoff. Remain Accepted,
 // and poll state from a managed task. path is borrowed for this call only.
 // The provider installs its own archive route before returning 1. No unload.
 // Never wait for other plugins or open archive files through the game here.
@@ -307,10 +307,47 @@ enum class HybridArchiveState : uint32_t {
     None, Reserved, Armed, Dispatching, Transferred, Conflict, Unsupported, Failed
 };
 using HybridArchiveAttach = uint32_t (*)(void* context,const wchar_t* path);
+enum class HybridArchiveMode : uint32_t { Add, Override, NativeAdd };
+enum class HybridNativeKeyState : uint32_t { Pending, Ready, Invalid, Conflict, Unsupported, Exhausted };
+struct HybridArchiveEntry {
+    const char *name,*sha256;
+    HybridArchiveMode mode;
+    uint32_t baseArchive,baseIndex;
+};
+struct HybridArchivePackage {
+    uint32_t size,count;
+    const HybridArchiveEntry* entries;
+    HybridArchiveAttach onFirst; // Optional. Synchronous, no slot takeover.
+    void* context;
+};
+// Process-local handles. A view borrows immutable bytes until releaseEffect.
+enum class HybridEffectKind : uint32_t { G1E=1, G1T=2 };
+struct HybridEffectView {
+    uint32_t size,bytes;
+    const unsigned char* data;
+    uint64_t lease;
+};
+struct HybridEffectIds { uint32_t size,pack,event,visual; };
 struct HybridArchives {
     uint32_t size,version;
     uint32_t (*reserve)(void* token,HybridArchiveAttach attach,void* context);
     HybridArchiveState (*state)(void* token);
+    // v1, size >= 40. Input copied during start. Resolve after Transferred.
+    uint32_t (*registerPackage)(void*,const HybridArchivePackage*);
+    uint32_t (*resolve)(void*,const char*,uint32_t* archive,uint32_t* index);
+    // v1, size >= 48. Armed through Transferred. Null output + zero capacity queries length.
+    uint32_t (*copyResource)(void* token,const char* name,void* out,uint32_t capacity);
+    // 2.0.0, size >= 56. Game thread only. Output valid only on Ready, for this process.
+    HybridNativeKeyState (*nativeKey)(void* token,const char* localName,uint32_t* key);
+    // v1 tail. Caller initializes output.size. Only own Add entries.
+    uint32_t (*acquireEffect)(void*,const char*,HybridEffectKind,HybridEffectView*);
+    uint32_t (*releaseEffect)(void*,uint64_t lease);
+    // Native effect creation thread only. Borrowed G1E object, never free.
+    uintptr_t (*parseEffect)(void*,uint64_t lease);
+    // One NativeAdd pack + Add event template. Game thread before pack load.
+    HybridNativeKeyState (*registerEffect)(void*,const char* pack,const char* event,HybridEffectIds*);
+    // Zero unless the current native pack and private row are ready.
+    uint32_t (*resolveEffect)(void*,uint32_t packKey);
 };
 using HybridInputUpdate=void(*)(uintptr_t input);
 enum class HybridInputState:uint32_t { Pending,Active,Conflict,Unsupported,Failed };

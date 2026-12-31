@@ -1,6 +1,6 @@
-# Musubi API 参考 · Beta 1
+# Musubi API 参考 · 2.0.0
 
-适用 Windows x64 · MusubiAPI 1.19.0 · ABI 1 · [对应 SDK](../sdk/Hybrid.h)。游戏版本按玩家界面写 1.28.08，旧头文件中的 1.28.8.0 对应 EXE ProductVersion。游戏专用能力在其他镜像或离线宿主可能不可用。
+适用 Windows x64 · MusubiAPI 2.0.0 · ABI 1 · [对应 SDK](../sdk/Hybrid.h)。游戏版本按玩家界面写 1.28.08，旧头文件中的 1.28.8.0 对应 EXE ProductVersion。游戏专用能力在其他镜像或离线宿主可能不可用。
 
 [从 Hello 开始](TUTORIAL.md) · [声明及布局](TYPES.md) · [全部函数 CSV](API.csv) · [事件和宿主入口](#contracts)
 
@@ -43,7 +43,7 @@
 |[HybridGameplay](#hybridgameplay)|游戏查询和物品规则|`services->gameplay`|136|
 |[HybridInventory](#hybridinventory)|背包|`services->inventory`|144|
 |[HybridNativeRoutes](#hybridnativeroutes)|原生通道|`services->nativeRoutes`|152|
-|[HybridArchives](#hybridarchives)|首次归档|`services->archives`|160|
+|[HybridArchives](#hybridarchives)|资源包与首次归档|`services->archives`|160|
 |[HybridPlayerInput](#hybridplayerinput)|玩家输入|`services->playerInput`|168|
 |[HybridGroundContact](#hybridgroundcontact)|地面观测|`services->groundContact`|176|
 |[HybridItemDefinitions](#hybriditemdefinitions)|物品定义副本|`services->itemDefinitions`|184|
@@ -328,16 +328,23 @@ int se = s && s->version == 1 && s->size >= 40 && s->seLevel ? s->seLevel() : -1
 [回到索引](#index)
 
 <a id="hybridarchives"></a>
-## HybridArchives · 首次归档
+## HybridArchives · 资源包与首次归档
 
-首个匹配归档请求的线程同步调用 attach(context,path)。path 当次有效。提供方须在返回 1 前完成自己的路由，失败报 0。常驻，不支持中途卸载。
+[接入指南](ARCHIVES.md) · [结构定义](TYPES.md#hybridarchives)。服务表版本 1，先检查 HybridServices 长度至少 160。
 
-实现依据　[Archives.inc](https://github.com/SandManRe/Musubi-Loader/blob/5b3dc812f52f4a6f670d9a9b054027b44f85b59d/api/Archives.inc)
-
-|成员|当前表至少需要的字节数|声明与行为|
+|成员|当前表至少需要的字节数|行为|
 |---|---:|---|
-|`reserve`|16|`uint32_t (*reserve)(void* token,HybridArchiveAttach attach,void* context)`<br>只能在初始 start 中调用。传 token、attach、context，成功后保持 Accepted，用受管任务查看 state。预留成功不保证交接成功，多提供方会冲突。|
-|`state`|24|`HybridArchiveState (*state)(void* token)`<br>按 token 查询。未登记为 None；Reserved、Armed、Dispatching 表示过程，Transferred 才是成功，Conflict、Unsupported、Failed 需结束等待并报告。回调内不要等待插件或经游戏打开归档。|
+|reserve|16|旧版独占模式。初始 start 中预留，首个请求同步回调，由旧提供方接管路由。|
+|state|24|按 token 读取 HybridArchiveState，登记成功后异步检查。|
+|registerPackage|32|初始 start 提交一批 Add、NativeAdd 或 Override。成功返回 1。与旧独占模式冲突。|
+|resolve|40|Transferred 后按登记名称查询自己的条目。成功写入归档号和行号并返回 1。|
+|copyResource|48|Armed 至 Transferred，按名称取得自己的校验后字节。空指针和零容量查询长度。失败返回零。|
+|nativeKey|56|游戏线程按局部名查询自己的 NativeAdd。仅 Ready 时可用，Pending 可稍后重试。|
+|acquireEffect|64|获取本插件 Add 的 G1E 或 G1T 只读视图，预填 size。成功后持有租约。|
+|releaseEffect|72|由原插件归还租约一次，之后停止使用视图。|
+|parseEffect|80|Transferred 后在原生特效创建线程解析 G1E，返回借用对象或零。|
+|registerEffect|88|游戏线程登记 NativeAdd 包和 Add 事件，先填 size，Ready 才使用返回值。|
+|resolveEffect|96|按 pack 查询本次可用事件。零表示不可用，保留原事件。|
 
 [回到索引](#index)
 

@@ -2,17 +2,24 @@
 
 《仁王 2》Windows x64 原生 Mod 加载器、公共 API 和 C++ 插件 SDK。
 
-**Beta 1 开发者入口**　[从零编写插件](docs/TUTORIAL.md) · [接入规范](docs/SDK.md) · [API 参考](docs/API.md) · [类型与回调](docs/TYPES.md) · [接口索引 CSV](docs/API.csv)
+**2.0.0 开发者入口**　[从零编写插件](docs/TUTORIAL.md) · [接入规范](docs/SDK.md) · [API 参考](docs/API.md) · [类型与回调](docs/TYPES.md) · [接口索引 CSV](docs/API.csv)
 
-dinput8.dll 使用独立的三段数字版本号。可在 DLL 文件属性或 MusubiLoader.log 的 `begin` 行查看。当前源码包含 MusubiAPI 1.19.0。目标游戏为 Steam 版 **1.28.08**，对应 nioh2.exe 的 ProductVersion 1.28.8.0。其他可执行文件版本未经验证。
+dinput8.dll 使用独立的三段数字版本号。可在 DLL 文件属性或 MusubiLoader.log 的 `begin` 行查看。当前源码包含 MusubiAPI 2.0.0。目标游戏为 Steam 版 **1.28.08**，对应 nioh2.exe 的 ProductVersion 1.28.8.0。其他可执行文件版本未经验证。
 
 | 组件 | 当前版本 | 用途 |
 | --- | --- | --- |
 | [Loader](loader/) · dinput8.dll | 2.1.0 | 转发 DirectInput，发现并登记插件 |
-| [MusubiAPI.dll](api/) | 1.19.0 | 管理依赖、生命周期、任务、诊断与共享游戏服务 |
+| [MusubiAPI.dll](api/) | 2.0.0 | 管理依赖、生命周期、任务、诊断与共享游戏服务 |
+| [MusubiArchiveCleanup.exe](api/Cleanup.cpp) | 随 API 2.0.0 | 在游戏退出后清理本次动态归档链接，保留缓存 |
 | [公开 SDK](sdk/Hybrid.h) | ABI 1 | 提供插件描述符、宿主和服务表，保留 Hybrid 类型名 |
 
-## 从 1.16.1 升级
+## 安装或升级至 API 2.0.0
+
+退出游戏后将同包的 `MusubiAPI.dll` 和 `MusubiArchiveCleanup.exe` 一起放到 `nioh2.exe` 旁。首次安装还需 `dinput8.dll`。使用动态归档时，宿主校验清理程序摘要并自动启动它。缺失或错配会导致动态归档挂载失败。回退时也要同时恢复这两个文件。加载器独立计版。
+
+2.0.0 支持[归档合并、资源查询与特效登记](docs/ARCHIVES.md)，新增 [SDK 离线工具](docs/TOOLS.md)。插件 ABI 保持 1。使用可选能力前请检查服务表长度和函数指针。
+
+## 其他兼容能力
 
 - 1.17.0 扩展游戏设置查询，提供背景音乐音量、音效音量和手柄图标样式。
 - 1.18.0 增加[共享手柄输入](docs/API.md#hybridgamepad)，多个插件可以按阶段处理同一次输入。
@@ -33,6 +40,7 @@ dinput8.dll 使用独立的三段数字版本号。可在 DLL 文件属性或 Mu
 | 示例 | 学习内容 | 运行条件 |
 | --- | --- | --- |
 | [Hello](examples/Hello/Hello.cpp) | 清单、查询入口、服务检测、同步完成 | 可用附带的 HelloTest 离线运行 |
+| [Effects](examples/Effects/Arrival.hpp) | 单事件注册、查询、回退和采集 | 使用模拟服务，见[离线工具](docs/TOOLS.md) |
 | [AsyncHello](examples/AsyncHello/AsyncHello.cpp) | 版本依赖、线程池任务、异步完成 | 需要 Hello 1.x 先进入 Ready，详见[清单](examples/AsyncHello/AsyncHello.musubi.ini) |
 
 ```powershell
@@ -40,7 +48,7 @@ dinput8.dll 使用独立的三段数字版本号。可在 DLL 文件属性或 Mu
 ./Export-SDK.ps1
 ```
 
-第二条命令可单独运行，生成 `build/Musubi-SDK-Beta1.zip`。解压后打开 `docs/index.html` 离线阅读。包内有 SDK、教程、两个示例和构建工具，无需框架源码。两个示例共用根目录的 `sdk/`，请保留相对路径。[教程第二节](docs/TUTORIAL.md) 演示把必要文件复制到独立工程。
+第二条命令可单独运行，生成 `build/Musubi-SDK-2.0.0.zip`。解压后打开 `docs/index.html` 离线阅读。包内有 SDK、教程、三个示例和构建工具，无需框架源码。示例共用根目录的 `sdk/`，请保留相对路径。[教程第二节](docs/TUTORIAL.md) 演示把必要文件复制到独立工程。
 
 ## 构建框架与验证依赖
 

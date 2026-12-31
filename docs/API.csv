@@ -86,6 +86,10 @@ HybridNativeRoutes,addRules,120,"uint32_t (*addRules)(void* token,const HybridNa
 HybridNativeRoutes,observeCommonWindow,128,"uint32_t (*observeCommonWindow)(void* token,HybridWindowObserver,void* context)",NativeRoutes.inc / NativeRules.inc / Motion.inc / Decision.inc / TraceApi.inc / WindowTick.inc
 HybridArchives,reserve,16,"uint32_t (*reserve)(void* token,HybridArchiveAttach attach,void* context)",Archives.inc
 HybridArchives,state,24,HybridArchiveState (*state)(void* token),Archives.inc
+HybridArchives,registerPackage,32,"uint32_t (*registerPackage)(void*,const HybridArchivePackage*)",Package.inc
+HybridArchives,resolve,40,"uint32_t (*resolve)(void*,const char*,uint32_t* archive,uint32_t* index)",Package.inc
+HybridArchives,copyResource,48,"uint32_t (*copyResource)(void* token,const char* name,void* out,uint32_t capacity)",CopyResource.inc
+HybridArchives,nativeKey,56,"HybridNativeKeyState (*nativeKey)(void* token,const char* localName,uint32_t* key)",NativeKeys.inc
 HybridPlayerInput,activate,16,HybridInputState (*activate)(void* token),PlayerInput.inc
 HybridPlayerInput,reserve,24,uint32_t (*reserve)(void* token),PlayerInput.inc
 HybridPlayerInput,bind,32,"uint32_t (*bind)(void* token,HybridInputUpdate wrapper,HybridInputUpdate* next)",PlayerInput.inc
@@ -108,3 +112,8 @@ HybridShortcuts,count,24,"uint32_t (*count)()",Shortcuts.inc
 HybridShortcuts,get,32,"uint32_t (*get)(uint32_t index,HybridShortcutInfo*)",Shortcuts.inc
 HybridShortcuts,set,40,"HybridShortcutResult (*set)(void* token,uint32_t handle,HybridShortcutMode,uint32_t physicalMask)",Shortcuts.inc
 HybridShortcuts,take,48,"uint32_t (*take)(void* token,uint32_t handle,uint32_t controller,uint64_t scope)",Shortcuts.inc
+HybridArchives,acquireEffect,64,"uint32_t (*acquireEffect)(void*,const char*,HybridEffectKind,HybridEffectView*)",Effects.inc
+HybridArchives,releaseEffect,72,"uint32_t (*releaseEffect)(void*,uint64_t lease)",Effects.inc
+HybridArchives,parseEffect,80,"uintptr_t (*parseEffect)(void*,uint64_t lease)",Effects.inc
+HybridArchives,registerEffect,88,"HybridNativeKeyState (*registerEffect)(void*,const char* pack,const char* event,HybridEffectIds*)",EffectEvents.inc
+HybridArchives,resolveEffect,96,"uint32_t (*resolveEffect)(void*,uint32_t packKey)",EffectEvents.inc

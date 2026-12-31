@@ -1,5 +1,15 @@
 $ErrorActionPreference='Stop'
 $bin="$PSScriptRoot/build/Release"
+$apiVersion=(Get-Item "$bin/MusubiAPI.dll").VersionInfo.FileVersion
+$helper=Get-Item "$bin/MusubiArchiveCleanup.exe"
+if($apiVersion -notmatch '^\d+\.\d+\.\d+$' -or $helper.VersionInfo.FileVersion -ne $apiVersion){
+    throw 'API and cleanup version mismatch'
+}
+$hash=(Get-FileHash -LiteralPath $helper.FullName -Algorithm SHA256).Hash
+if(![Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes("$bin/MusubiAPI.dll")).Contains($hash)){
+    throw 'API and cleanup digest mismatch'
+}
+"PASS API and cleanup pair $apiVersion"
 foreach($test in 'NativeTest','ReadOnlyTest','WatchTest','WatchTimerTest','WindowTest'){
     & "$bin/$test.exe"
     if($LASTEXITCODE -ne 0){throw "$test failed ($LASTEXITCODE)"}

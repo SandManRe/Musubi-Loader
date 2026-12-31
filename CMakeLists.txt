@@ -15,7 +15,7 @@ add_library(Hooks STATIC ${mh}/src/hook.c ${mh}/src/buffer.c ${mh}/src/trampolin
 target_include_directories(Hooks PUBLIC ${mh}/include)
 add_library(MusubiSDK INTERFACE)
 target_include_directories(MusubiSDK INTERFACE sdk)
-add_library(MusubiAPI SHARED api/Api.cpp)
+add_library(MusubiAPI SHARED api/Api.cpp api/Version.rc)
 target_compile_options(MusubiAPI PRIVATE /permissive-)
 target_link_libraries(MusubiAPI PRIVATE MusubiSDK Hooks bcrypt user32)
 include(CTest)
@@ -38,3 +38,18 @@ if(BUILD_TESTING)
   add_executable(Smoke loader/Smoke.cpp loader/Loader.cpp)
   target_link_libraries(Smoke PRIVATE dxguid)
 endif()
+
+add_executable(PackageTest api/PackageTest.cpp)
+target_link_libraries(PackageTest PRIVATE MusubiSDK Hooks bcrypt user32)
+
+add_executable(MusubiArchiveCleanup api/Cleanup.cpp api/Cleanup.rc)
+target_link_libraries(MusubiArchiveCleanup PRIVATE bcrypt)
+set(header "${CMAKE_CURRENT_BINARY_DIR}/CleanupHash.h")
+add_custom_command(OUTPUT "${header}"
+    COMMAND "${CMAKE_COMMAND}" "-DFILE=$<TARGET_FILE:MusubiArchiveCleanup>" "-DDEST=${header}" -P "${CMAKE_CURRENT_SOURCE_DIR}/Hash.cmake"
+    DEPENDS MusubiArchiveCleanup "${CMAKE_CURRENT_SOURCE_DIR}/Hash.cmake" VERBATIM)
+add_custom_target(CleanupHeader DEPENDS "${header}")
+foreach(t MusubiAPI NativeTest ReadOnlyTest WatchTest WatchTimerTest WindowTest PackageTest)
+    add_dependencies(${t} CleanupHeader)
+    target_include_directories(${t} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+endforeach()

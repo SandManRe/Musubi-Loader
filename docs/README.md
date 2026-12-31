@@ -1,7 +1,8 @@
-# Musubi SDK · Beta 1
+# Musubi SDK · 2.0.0
 
-目标环境为 Windows x64、MusubiAPI 1.19.0、ABI 1。
+目标环境为 Windows x64、MusubiAPI 2.0.0、ABI 1。
 
+- [资源包](ARCHIVES.md) 与 [离线工具](TOOLS.md) 涵盖资源定位、冲突检查、事件采集与封包。
 - [开发教程](TUTORIAL.md) 从 Hello 到自己的插件，学习异步启动与依赖。
 - [接入规范](SDK.md) 核对清单、入口和生命周期。
 - [API 参考](API.md) 按服务表查询参数、返回值、线程和有效期。
@@ -15,3 +16,7 @@
 ```
 
 第一条命令构建并自测 Hello，第二条编译依赖 Hello 1.x 的 AsyncHello。两个示例不会自动部署。SDK 与示例附带 [MIT 许可](../sdk/LICENSE)。
+
+## 资源包
+
+参阅 [HybridArchives 接入指南](ARCHIVES.md)，了解文件布局、登记、读取、冲突、退出和回退。

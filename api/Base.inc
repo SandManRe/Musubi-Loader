@@ -1,0 +1,3 @@
+check(game::digest(dir/L"archive_00.lnk")=="18520E3B31B32B1F2C508F8567FA66CB21F843FDA92776903C3AF9D43CF969E5","original-00-mismatch");
+check(game::digest(dir/L"lfm_order_00.bin")=="B2C5212018C034DCDFDA8A12E598ADD2DF65395DFB5441604E76332582343731","original-00-mismatch");
+check(game::digest(dir/L"load_inf_00.bin")=="1C98B18544E4B7EBE3F91FE3026F9BF758E88A625953CC9B6F6629D8E86675D1","original-00-mismatch");
