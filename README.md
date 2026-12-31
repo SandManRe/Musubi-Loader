@@ -8,7 +8,7 @@
 
 | 组件 | 当前版本 | 用途 |
 | --- | --- | --- |
-| [Loader](loader/) · dinput8.dll | 2.0-alpha15.0 | 转发 DirectInput，发现并登记插件 |
+| [Loader](loader/) · dinput8.dll | 2.0-alpha15.0.manager.1 | 转发 DirectInput，发现并登记插件 |
 | [MusubiAPI.dll](api/) | 1.19.0 | 管理依赖、生命周期、任务、诊断与共享游戏服务 |
 | [公开 SDK](sdk/Hybrid.h) | ABI 1 | 提供插件描述符、宿主和服务表，保留 Hybrid 类型名 |
 
@@ -56,6 +56,14 @@
 ## 玩家与整合包维护者
 
 请先看[官方版本规范](RELEASES.md)，核对发布来源、版本组合与文件摘要。本地构建不自动成为官方发行版。
+
+### nioh2Manager 挂载
+
+加载器仍只枚举游戏目录下的 `mods/`。普通插件目录可与管理器挂载混用。例如，启用 Hello 时，管理器将 `mods/Hello` 作为目录联接（Junction）或目录符号链接指向同一游戏目录下的 `nioh2Manager/MOD/Hello`。取消挂载后，下次启动不会加载仓库里保留的 Hello。
+
+`nioh2Manager`、`MOD` 和仓库内的同名插件目录都必须是普通目录。加载器核对链接目标与同名目录的卷序列号和文件 ID，匹配后从仓库目录读取 `Hello.musubi.ini` 和 `Entry` 指定的 DLL。清单和 DLL 仍须是普通文件，`Entry` 仅接受文件名。无法核对或指向其他目录的挂载会被跳过。
+
+日志中的 `manager-link Hello` 表示挂载已通过发现检查，启动结果请查 `MusubiStatus.json`。回退到 Loader 2.0-alpha15.0 前，请先退出游戏，在管理器中取消挂载，将需要的插件复制为 `mods/` 下的普通目录，再恢复备份的 `dinput8.dll`。
 
 ## 排查与回退
 

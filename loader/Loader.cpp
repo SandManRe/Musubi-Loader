@@ -8,7 +8,7 @@
 #include <charconv>
 #include <cwchar>
 namespace {
-constexpr char version[]="2.0-alpha15.0";
+constexpr char version[]="2.0-alpha15.0.manager.1";
 constexpr DWORD capacity=32768;
 wchar_t logPath[capacity]{};
 SRWLOCK logLock=SRWLOCK_INIT;
@@ -60,8 +60,24 @@ HMODULE load(const wchar_t* path){
     return m;
 }
 struct Seen {DWORD volume,high,low;Seen* next;};
+// Resolve only enabled, same-name directory links to this game's local manager.
+// Use the checked repository path for all later reads, never the mutable link.
+bool managerLink(const wchar_t* link,const wchar_t* expected){
+    auto directory=[](const wchar_t* name,BY_HANDLE_FILE_INFORMATION& info){
+        HANDLE h=CreateFileW(name,FILE_READ_ATTRIBUTES,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,
+            nullptr,OPEN_EXISTING,FILE_FLAG_BACKUP_SEMANTICS,nullptr);
+        if(h==INVALID_HANDLE_VALUE)return false;
+        auto ok=GetFileInformationByHandle(h,&info);
+        CloseHandle(h);
+        return ok&&(info.dwFileAttributes&FILE_ATTRIBUTE_DIRECTORY);
+    };
+    BY_HANDLE_FILE_INFORMATION a{},b{};
+    return plain(expected,true)&&directory(expected,a)&&directory(link,b)&&
+        a.dwVolumeSerialNumber==b.dwVolumeSerialNumber&&a.nFileIndexHigh==b.nFileIndexHigh&&
+        a.nFileIndexLow==b.nFileIndexLow&&(a.nFileIndexHigh||a.nFileIndexLow);
+}
 struct Scan {
-    wchar_t root[capacity],path[capacity],ini[capacity];
+    wchar_t root[capacity],path[capacity],ini[capacity],repo[capacity];
     Seen* seen;
     MusubiRegisterPackage reg;
     bool unique(const wchar_t* dll){
@@ -79,13 +95,14 @@ struct Scan {
         *p={info.dwVolumeSerialNumber,info.nFileIndexHigh,info.nFileIndexLow,seen};
         seen=p;return true;
     }
-    bool join(wchar_t* dst,const wchar_t* folder,const wchar_t* entry){
-        return !wcscpy_s(dst,capacity,root)&&!wcscat_s(dst,capacity,folder)&&
+    bool join(wchar_t* dst,const wchar_t* parent,const wchar_t* folder,const wchar_t* entry){
+        return !wcscpy_s(dst,capacity,parent)&&!wcscat_s(dst,capacity,folder)&&
             !wcscat_s(dst,capacity,L"\\")&&!wcscat_s(dst,capacity,entry);
     }
-    void package(const wchar_t* folder){
+    void package(const wchar_t* folder,bool managed){
         wchar_t kind[32]{},entry[260]{},legacy[8]{};
-        if(!join(ini,folder,folder)||wcscat_s(ini,capacity,L".musubi.ini")||!plain(ini))return;
+        auto parent=managed?repo:root;
+        if(!join(ini,parent,folder,folder)||wcscat_s(ini,capacity,L".musubi.ini")||!plain(ini))return;
         auto field=[&](const wchar_t* key,wchar_t* buf,DWORD n){
             return GetPrivateProfileStringW(L"Mod",key,L"",buf,n,ini);
         };
@@ -96,8 +113,9 @@ struct Scan {
         }
         auto n=field(L"Entry",entry,_countof(entry));
         if(n<=4||n>=259||wcspbrk(entry,L":/\\")||_wcsicmp(entry+n-4,L".dll")||
-            !join(path,folder,entry)||!plain(path)){report("invalid-package",ini);return;}
+            !join(path,parent,folder,entry)||!plain(path)){report("invalid-package",ini);return;}
         if(!unique(path)){report("duplicate-or-unreadable",path);return;}
+        if(managed)report("manager-link",folder);
         report("discovered",path);
         auto m=load(path);
         if(!m)return;
@@ -120,6 +138,11 @@ struct Scan {
         reg=reinterpret_cast<MusubiRegisterPackage>(GetProcAddress(api,"MusubiRegisterModV1"));
         auto run=reinterpret_cast<MusubiRun>(GetProcAddress(api,"MusubiRunV1"));
         if(!boot||!reg||!run||!boot(MUSUBI_ABI,logLine)){logLine("api-disabled","incompatible");return 2;}
+        wcscpy_s(repo,root);wcscat_s(repo,L"nioh2Manager");
+        bool manager=plain(repo,true);
+        wcscat_s(repo,L"\\MOD");
+        manager=manager&&plain(repo,true);
+        wcscat_s(repo,L"\\");
         wcscat_s(root,L"mods");
         if(plain(root,true)){
             wcscat_s(root,L"\\");wcscpy_s(path,root);wcscat_s(path,L"*");
@@ -128,8 +151,15 @@ struct Scan {
             if(find!=INVALID_HANDLE_VALUE){
                 do{
                     auto name=data.cFileName;
-                    if((data.dwFileAttributes&FILE_ATTRIBUTE_DIRECTORY)&&!(data.dwFileAttributes&FILE_ATTRIBUTE_REPARSE_POINT)&&
-                        wcscmp(name,L".")&&wcscmp(name,L".."))package(name);
+                    if(!(data.dwFileAttributes&FILE_ATTRIBUTE_DIRECTORY)||!wcscmp(name,L".")||!wcscmp(name,L".."))continue;
+                    bool linked=(data.dwFileAttributes&FILE_ATTRIBUTE_REPARSE_POINT)!=0;
+                    if(linked){
+                        if(!manager||(data.dwReserved0!=IO_REPARSE_TAG_SYMLINK&&data.dwReserved0!=IO_REPARSE_TAG_MOUNT_POINT))continue;
+                        wcscpy_s(path,root);wcscat_s(path,name);
+                        wcscpy_s(ini,repo);wcscat_s(ini,name);
+                        if(!managerLink(path,ini))continue;
+                    }
+                    package(name,linked);
                 }while(FindNextFileW(find,&data));
                 if(GetLastError()!=ERROR_NO_MORE_FILES)report("scan-error",root);
                 FindClose(find);
