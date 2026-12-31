@@ -4,11 +4,12 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include <windows.h>
+#include "Version.h"
 #include "SDK/Musubi.h"
 #include <charconv>
 #include <cwchar>
 namespace {
-constexpr char version[]="2.0-beta1.1";
+constexpr char version[]=LOADER_VERSION;
 constexpr DWORD capacity=32768;
 wchar_t logPath[capacity]{};
 SRWLOCK logLock=SRWLOCK_INIT;

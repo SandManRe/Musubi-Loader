@@ -4,11 +4,11 @@
 
 **Beta 1 开发者入口**　[从零编写插件](docs/TUTORIAL.md) · [接入规范](docs/SDK.md) · [API 参考](docs/API.md) · [类型与回调](docs/TYPES.md) · [接口索引 CSV](docs/API.csv)
 
-当前源码包含 MusubiAPI 1.19.0。目标游戏为 Steam 版 **1.28.08**，对应 nioh2.exe 的 ProductVersion 1.28.8.0。其他可执行文件版本未经验证。
+dinput8.dll 使用独立的三段数字版本号。可在 DLL 文件属性或 MusubiLoader.log 的 `begin` 行查看。当前源码包含 MusubiAPI 1.19.0。目标游戏为 Steam 版 **1.28.08**，对应 nioh2.exe 的 ProductVersion 1.28.8.0。其他可执行文件版本未经验证。
 
 | 组件 | 当前版本 | 用途 |
 | --- | --- | --- |
-| [Loader](loader/) · dinput8.dll | 2.0-beta1.1 | 转发 DirectInput，发现并登记插件 |
+| [Loader](loader/) · dinput8.dll | 2.1.0 | 转发 DirectInput，发现并登记插件 |
 | [MusubiAPI.dll](api/) | 1.19.0 | 管理依赖、生命周期、任务、诊断与共享游戏服务 |
 | [公开 SDK](sdk/Hybrid.h) | ABI 1 | 提供插件描述符、宿主和服务表，保留 Hybrid 类型名 |
 
@@ -63,7 +63,7 @@
 
 `nioh2Manager`、`MOD` 和仓库内的同名插件目录都必须是普通目录。加载器核对链接目标与同名目录的卷序列号和文件 ID，匹配后从仓库目录读取 `Hello.musubi.ini` 和 `Entry` 指定的 DLL。清单和 DLL 仍须是普通文件，`Entry` 仅接受文件名。无法核对或指向其他目录的挂载会被跳过。
 
-日志中的 `manager-link Hello` 表示挂载已通过发现检查，启动结果请查 `MusubiStatus.json`。回退到 Loader 2.0-alpha15.0 前，请先退出游戏，在管理器中取消挂载，将需要的插件复制为 `mods/` 下的普通目录，再恢复备份的 `dinput8.dll`。
+日志中的 `manager-link Hello` 表示挂载已通过发现检查，启动结果请查 `MusubiStatus.json`。回退到不支持挂载的旧版 Loader 前，请先退出游戏，在管理器中取消挂载，将需要的插件复制为 `mods/` 下的普通目录，再恢复备份的 `dinput8.dll`。
 
 ## 排查与回退
 
