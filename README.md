@@ -8,7 +8,7 @@
 
 | 组件 | 当前版本 | 用途 |
 | --- | --- | --- |
-| [Loader](loader/) · dinput8.dll | 2.0-alpha15.0.manager.1 | 转发 DirectInput，发现并登记插件 |
+| [Loader](loader/) · dinput8.dll | 2.0-beta1.1 | 转发 DirectInput，发现并登记插件 |
 | [MusubiAPI.dll](api/) | 1.19.0 | 管理依赖、生命周期、任务、诊断与共享游戏服务 |
 | [公开 SDK](sdk/Hybrid.h) | ABI 1 | 提供插件描述符、宿主和服务表，保留 Hybrid 类型名 |
 

@@ -8,7 +8,7 @@
 #include <charconv>
 #include <cwchar>
 namespace {
-constexpr char version[]="2.0-alpha15.0.manager.1";
+constexpr char version[]="2.0-beta1.1";
 constexpr DWORD capacity=32768;
 wchar_t logPath[capacity]{};
 SRWLOCK logLock=SRWLOCK_INIT;
