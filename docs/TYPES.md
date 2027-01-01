@@ -586,7 +586,7 @@ enum class HybridArchiveState : uint32_t {
     None, Reserved, Armed, Dispatching, Transferred, Conflict, Unsupported, Failed
 };
 using HybridArchiveAttach = uint32_t (*)(void* context,const wchar_t* path);
-enum class HybridArchiveMode : uint32_t { Add, Override, NativeAdd };
+enum class HybridArchiveMode : uint32_t { Add, Override, NativeAdd, LooseModel, LooseTexture };
 enum class HybridNativeKeyState : uint32_t { Pending, Ready, Invalid, Conflict, Unsupported, Exhausted };
 struct HybridArchiveEntry {
     const char *name,*sha256;

@@ -147,11 +147,56 @@ def key(s):
 def digest(b):
     return sha256(b).hexdigest()
 
+LOOSE = {'loose-model': ('LooseModel', '.mdltexpk'), 'loose-texture': ('LooseTexture', '.g1t')}
+
+def portable_leaf(s):
+    check(re.fullmatch(r'[A-Za-z0-9_.-]{1,128}',s) and not s.startswith('.') and not s.endswith('.')
+          and not re.fullmatch(r'CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9]',s.partition('.')[0].upper()),'invalid loose path component')
+
+def route(root,file,kind):
+    plain(root,True)
+    leaf=root.resolve().name
+    portable_leaf(leaf)
+    portable_leaf(file)
+    suffix=next(ext for mode,ext in LOOSE.values() if mode==kind)
+    check(file.lower().endswith(suffix),'wrong loose extension')
+    return key(f'mods/{leaf}/resources/{file}')
+
+def loose_header(root):
+    # For a new, loose-only package. Never overwrite an existing declaration.
+    folder=root/'resources'
+    plain(root,True)
+    plain(folder,True)
+    rows=[]
+    keys=set()
+    paths=set()
+    for line in payload(folder/'archives.tsv',4<<20).decode('ascii').splitlines():
+        fields=line.split()
+        check(len(fields)==3 and fields[2] in LOOSE,'expected NAME FILE loose-model or loose-texture')
+        name,file,tag=fields
+        mode=LOOSE[tag][0]
+        path=route(root,file,mode)
+        local=key(name)
+        check(local not in keys and path not in paths,'duplicate loose key or file')
+        keys.add(local)
+        paths.add(path)
+        check(len(keys)<=64,'native capacity')
+        n=plain(folder/file)
+        with (folder/file).open('rb') as src:
+            sha=transfer_bytes(src,n)
+            check(not src.read(1),'file changed')
+        rows.append(f'{{"{name}","{sha}",HybridArchiveMode::{mode},0,0}},')
+    check(rows,'empty manifest')
+    with (root/'Package.h').open('x',encoding='ascii') as out:
+        print('static constexpr HybridArchiveEntry resources[]={',*rows,'};',sep='\n',file=out)
+    print('PASS',len(rows),'loose declarations')
+
 def validate(archives, mods):
     owners=set()
+    routes=set()
     result={}
     total=native=0
-    pattern=r'\{\s*"([^"]+)"\s*,\s*"([a-fA-F0-9]{64})"\s*,\s*HybridArchiveMode::(Override|Add|NativeAdd)\s*,\s*(0|[1-9]\d*)\s*,\s*(0|[1-9]\d*)\s*\},?'
+    pattern=r'\{\s*"([^"]+)"\s*,\s*"([a-fA-F0-9]{64})"\s*,\s*HybridArchiveMode::(Override|Add|NativeAdd|LooseModel|LooseTexture)\s*,\s*(0|[1-9]\d*)\s*,\s*(0|[1-9]\d*)\s*\},?'
     for owner,root in mods:
         prefix=key(owner)
         check(b'/' not in prefix[1:] and prefix not in owners,'duplicate or invalid owner')
@@ -175,8 +220,14 @@ def validate(archives, mods):
             k=key(name)
             check(k in pending,f'{owner} undeclared or repeated key {name}')
             sha,mode,a,j=pending.pop(k)
-            full=prefix+k if mode=='NativeAdd' else k
-            native+=mode=='NativeAdd'
+            if base in LOOSE:
+                target=LOOSE[base][0]
+                check(mode in ('NativeAdd',target),'incompatible loose mode')
+                mode,base=target,'-'
+            loose=mode in ('LooseModel','LooseTexture')
+            is_native=loose or mode=='NativeAdd'
+            full=prefix+k if is_native else k
+            native+=is_native
             check(native<=64 and len(full)<=241,'native capacity or key length')
             if full in result:
                 raise ValueError(f'conflict {result[full][0]} + {owner} {full.decode()}')
@@ -188,12 +239,18 @@ def validate(archives, mods):
             else:
                 check(not hits and base=='-' and a==j==0,name+' invalid addition')
             n=plain(folder/file)
-            total+=(n+2047)&~2047
+            if loose:
+                physical=route(root,file,mode)
+                check(physical not in routes and all(arc.lookup(physical) is None for arc in archives),'loose path collision')
+                routes.add(physical)
+            else:
+                total+=(n+2047)&~2047
             check(0<n<=ARCHIVE_LIMIT and total<=BUDGET,name+' size or payload digest')
             with (folder/file).open('rb') as src:
                 check(transfer_bytes(src,n)==sha and not src.read(1),name+' size or payload digest')
             result[full]=(owner,mode,sha)
         check(not pending,owner+' missing manifest entry')
+    check(routes.isdisjoint(result),'loose path conflicts with declared name')
     check(len(result)<=65535,'too many entries')
     return result
 
@@ -253,6 +310,7 @@ def report(source,index):
 def main():
     parser=argparse.ArgumentParser()
     sub=parser.add_subparsers(dest='cmd',required=True)
+    sub.add_parser('loose',help='generate Package.h for a new loose-only mod').add_argument('source',type=Path)
     for cmd in ('find','export','verify','effects','trace','pack'):
         p=sub.add_parser(cmd)
         if cmd=='pack':
@@ -273,6 +331,9 @@ def main():
             p.add_argument('--resources',action='append',type=Path,default=[])
         if cmd=='effects':p.add_argument('--visual',type=int)
     a=parser.parse_args()
+    if a.cmd=='loose':
+        loose_header(a.source)
+        return
     if a.cmd=='pack':
         pair=make_pack(payload(a.g1e),payload(a.g1t))
         destination(a.out)

@@ -2,6 +2,10 @@
 
 从解压后的 SDK 根目录运行。使用 Python 3.10 或更高版本，仅依赖标准库。例子中的 game、work 和 ExampleMod 是相对路径占位符。先创建空的 work 目录。工具不会启动游戏或挂载归档。导出和封包使用新文件，请在游戏目录外操作。原始素材、捕获文件和个人配置留在本机。
 
+## 生成模型与贴图声明
+
+参见[散文件接入](LOOSE.md)。在新的纯散文件工程中运行 `python tools/musubi.py loose ExampleMod` 生成 Package.h。已有声明会被保留。混合包手动合并声明后运行 verify。
+
 ## 定位替换目标
 
 ```powershell
@@ -34,13 +38,13 @@ FX/Arrival	arrival.effrespk	-
 ExampleMod/FX/Event	arrival.event	-
 ```
 
-Override 填原生名称（去掉前导斜杠）、新内容摘要和原版归档及行号。TSV 第三列填原始载荷摘要。原版多次出现同名资源时，检查最后生效的一项。Add 应使用完整唯一名。NativeAdd 会加插件名前缀。作者无需指定 20 号归档的行、查询键、事件号或视觉号。
+Override 填原生名称（去掉前导斜杠）、新内容摘要和原版归档及行号。TSV 第三列填原始载荷摘要。原版多次出现同名资源时，检查最后生效的一项。Add 应使用完整唯一名。NativeAdd、LooseModel 和 LooseTexture 会加插件名前缀。NativeAdd 的第三列为 `-` 时仍写入 20 号归档。作者无需指定 20 号归档的行、查询键、事件号或视觉号。
 
 | 报错 | 排查方法 |
 |---|---|
 | conflict | 两个插件的最终名称重复。相同替换目标需要协调版本或提供合并文件。宿主不会自动合并动作。 |
 | override target / base digest | 检查版本、原版行号、优先级及原始载荷摘要。 |
-| size or payload digest | 检查单文件 384 MiB、合计对齐后 512 MiB 及头文件摘要。 |
+| size or payload digest | 检查单文件 384 MiB、归档载荷合计对齐后 512 MiB 及头文件摘要。 |
 | unsupported Package.h format | 使用示例所示的声明格式，宏和任意 C++ 表达式不在解析范围。 |
 | invalid addition | 检查新增项是否与原版同名，位置是否都为零，原版摘要列是否为减号。 |
 

@@ -1,7 +1,8 @@
-# Musubi SDK · 2.1.0
+# Musubi SDK · 2.2.0
 
-目标环境为 Windows x64、MusubiAPI 2.1.0、ABI 1。
+目标环境为 Windows x64、MusubiAPI 2.2.0、ABI 1。
 
+- [模型和贴图散文件](LOOSE.md) 从声明文件到查询原生键，包含旧版迁移说明。
 - [资源包](ARCHIVES.md) 与 [离线工具](TOOLS.md) 涵盖资源定位、冲突检查、事件采集与封包。
 - [开发教程](TUTORIAL.md) 从 Hello 到自己的插件，学习异步启动与依赖。
 - [接入规范](SDK.md) 核对清单、入口和生命周期。

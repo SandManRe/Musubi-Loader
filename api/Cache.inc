@@ -127,12 +127,16 @@ bool prepare(bool active) try {
         try{
             Plan plan;
             auto pack=assemble(cache.dir,plan);
-            cache.stagePayload(plan,pack);
-            cache.stage(1,pack.order);
-            cache.stage(2,pack.load);
-            logger("archive-objects",cache.hits==3?"reused":"built");
-            session::watch(cache.dir,cache.next);
-            payload=cache.next[0];
+            if(pack){
+                cache.stagePayload(plan,*pack);
+                cache.stage(1,pack->order);
+                cache.stage(2,pack->load);
+                logger("archive-objects",cache.hits==3?"reused":"built");
+                session::watch(cache.dir,cache.next);
+                payload=cache.next[0];
+            }else logger("archive-objects","loose-only");
+            nativeKeys::archiveRows=U(plan.items.size());
+            activePins=std::move(plan.pins);
         }catch(...){
             cache.next={};cache.publish();throw;
         }

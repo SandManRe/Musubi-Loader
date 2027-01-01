@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // 本地测试宿主只提供样例需要的接口，不启动游戏。
+#ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
+#endif
 #include <windows.h>
 #include <cstdio>
 #include <cstring>

@@ -24,6 +24,11 @@ template<class Free> K allocate(size_t count,Free available,Plan& out){
     return K::Ready;
 }
 std::vector<const Record*> ordered;
+U archiveRows{};
+K checkMounts(U count){
+    const U expected=archiveRows?21:20;
+    return count<expected?K::Pending:count==expected?K::Ready:K::Conflict;
+}
 std::mutex serial;
 Plan plan;
 K state=K::Pending;
@@ -81,14 +86,21 @@ K prepare(Q table){
     if(!table)return K::Pending;
     if(peek<U>(table)!=23545)return K::Unsupported;
     auto mgr=peek<Q>(image+0x1e96978);
-    if(!mgr||peek<U>(mgr+0x60)<21)return K::Pending;
-    if(peek<U>(mgr+0x60)!=21)return K::Conflict;
-    auto header=peek<Q>(peek<Q>(mgr+0x68+20*8)+0x7e8);
-    if(!header)return K::Pending;
-    auto count=peek<U>(header+8);
-    if(peek<U>(header)!=0x4f4d464c||count>65535)return K::Unsupported;
+    if(!mgr)return K::Pending;
+    auto mounts=checkMounts(peek<U>(mgr+0x60));
+    if(mounts!=K::Ready)return mounts;
+    Q header{};
+    if(archiveRows){
+        header=peek<Q>(peek<Q>(mgr+0x68+20*8)+0x7e8);
+        if(!header)return K::Pending;
+        if(peek<U>(header)!=0x4f4d464c||peek<U>(header+8)!=archiveRows)return K::Conflict;
+    }
     for(auto r:ordered){
-        if(r->row>=count)return K::Conflict;
+        if(isLoose(r->mode)){
+            if(r->loose.empty()||r->row!=UINT32_MAX)return K::Conflict;
+            continue;
+        }
+        if(r->row>=archiveRows)return K::Conflict;
         auto off=peek<U>(header+48+12*r->row);
         char name[242]{};
         if(!off||!ReadProcessMemory(GetCurrentProcess(),(void*)(header+off),name,r->full.size()+1,nullptr)
@@ -103,7 +115,7 @@ K prepare(Q table){
     if(status!=K::Ready)return status;
     auto names=reserveNames();
     if(!names)return K::Unsupported;
-    for(size_t i=0;i<ordered.size();++i)names[i]={ordered[i]->full.c_str()+1,plan.keys[i]};
+    for(size_t i=0;i<ordered.size();++i)names[i]={ordered[i]->nativeName(),plan.keys[i]};
     DWORD old{};
     if(!VirtualProtect(names,4096,PAGE_READONLY,&old)){
         VirtualFree(names,0,MEM_RELEASE);return K::Unsupported;
@@ -117,7 +129,7 @@ K prepare(Q){return allocate(ordered.size(),[](U key){return key!=low;},plan);}
 #endif
 void install(){
     for(auto& [id,b]:batches)for(auto& r:b.rows)
-        if(r.mode==HybridArchiveMode::NativeAdd)ordered.push_back(&r);
+        if(isNative(r.mode))ordered.push_back(&r);
     if(ordered.empty())return;
     std::sort(ordered.begin(),ordered.end(),[](auto a,auto b){return a->full<b->full;});
     if(ordered.size()>capacity){state=K::Exhausted;return;}
@@ -150,7 +162,7 @@ K query(void* token,const char* name,U* out) try {
         auto it=batches.find(e->id);
         if(it==batches.end()||it->second.request.owner!=e)return K::Invalid;
         auto local=normalize(name);
-        for(auto& r:it->second.rows)if(r.mode==HybridArchiveMode::NativeAdd&&r.name==local)target=&r;
+        for(auto& r:it->second.rows)if(isNative(r.mode)&&r.name==local)target=&r;
         if(!target)return K::Invalid;
         switch(phase.load()){
         case State::Reserved:case State::Armed:case State::Dispatching:return K::Pending;
@@ -165,6 +177,11 @@ K query(void* token,const char* name,U* out) try {
         state=prepare(table);
         if(state==K::Ready){
             published.store(table,std::memory_order_release);
+            for(size_t i=0;i<ordered.size();++i)if(isLoose(ordered[i]->mode)){
+                char msg[96]{};
+                sprintf_s(msg,"kind=%s key=%04X bytes=%u",ordered[i]->mode==Mode::LooseModel?"model":"texture",plan.keys[i],ordered[i]->bytes);
+                logger("loose-ready",msg);
+            }
             logger("archive-native","keys-ready");
         }else if(state!=K::Pending)logger("archive-native",state==K::Exhausted?"exhausted":state==K::Conflict?"conflict":"unsupported");
     }

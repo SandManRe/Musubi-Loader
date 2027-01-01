@@ -2,22 +2,26 @@
 
 《仁王 2》Windows x64 原生 Mod 加载器、公共 API 和 C++ 插件 SDK。
 
-**2.1.0 开发者入口**　[从零编写插件](docs/TUTORIAL.md) · [接入规范](docs/SDK.md) · [API 参考](docs/API.md) · [类型与回调](docs/TYPES.md) · [接口索引 CSV](docs/API.csv)
+**2.2.0 开发者入口**　[从零编写插件](docs/TUTORIAL.md) · [接入规范](docs/SDK.md) · [API 参考](docs/API.md) · [类型与回调](docs/TYPES.md) · [接口索引 CSV](docs/API.csv)
 
-dinput8.dll 使用独立的三段数字版本号。可在 DLL 文件属性或 MusubiLoader.log 的 `begin` 行查看。当前源码包含 MusubiAPI 2.1.0。目标游戏为 Steam 版 **1.28.08**，对应 nioh2.exe 的 ProductVersion 1.28.8.0。其他可执行文件版本未经验证。
+dinput8.dll 使用独立的三段数字版本号。可在 DLL 文件属性或 MusubiLoader.log 的 `begin` 行查看。当前源码包含 MusubiAPI 2.2.0。目标游戏为 Steam 版 **1.28.08**，对应 nioh2.exe 的 ProductVersion 1.28.8.0。其他可执行文件版本未经验证。
 
 | 组件 | 当前版本 | 用途 |
 | --- | --- | --- |
 | [Loader](loader/) · dinput8.dll | 2.1.0 | 转发 DirectInput，发现并登记插件 |
-| [MusubiAPI.dll](api/) | 2.1.0 | 管理依赖、生命周期、任务、诊断与共享游戏服务 |
-| [MusubiArchiveCleanup.exe](api/Cleanup.cpp) | 随 API 2.1.0 | 在游戏退出后清理本次动态归档链接，保留缓存 |
+| [MusubiAPI.dll](api/) | 2.2.0 | 管理依赖、生命周期、任务、诊断与共享游戏服务 |
+| [MusubiArchiveCleanup.exe](api/Cleanup.cpp) | 随 API 2.2.0 | 在游戏退出后清理本次动态归档链接，保留缓存 |
 | [公开 SDK](sdk/Hybrid.h) | ABI 1 | 提供插件描述符、宿主和服务表，保留 Hybrid 类型名 |
 
-## 安装或升级至 API 2.1.0
+## 安装或升级至 API 2.2.0
 
 退出游戏后将同包的 `MusubiAPI.dll` 和 `MusubiArchiveCleanup.exe` 一起放到 `nioh2.exe` 旁。首次安装还需 `dinput8.dll`。使用动态归档时，宿主校验清理程序摘要并自动启动它。缺失或错配会导致动态归档挂载失败。回退时也要同时恢复这两个文件。加载器独立计版。
 
-2.1.0 支持[流式归档合并](docs/ARCHIVES.md)，单项最大 384 MiB，所有插件对齐后的载荷合计最大 512 MiB。[SDK 离线工具](docs/TOOLS.md) 同步更新。插件 ABI 保持 1。使用可选能力前请检查服务表长度和函数指针。
+2.2.0 新增[独立模型与贴图声明](docs/LOOSE.md)，支持 [流式归档合并](docs/ARCHIVES.md)，单项最大 384 MiB，所有插件对齐后的归档载荷合计最大 512 MiB。[SDK 离线工具](docs/TOOLS.md) 同步更新。插件 ABI 保持 1。使用可选能力前请检查服务表长度和函数指针。
+
+### 2.1 插件如何升级
+
+`NativeAdd` 的清单第三列保持 `-`，资源仍写入 20 号归档。已有插件若通过 `nativeKey` 加载原生模型和贴图，且不依赖归档行号，可逐项改用 `loose-model` 与 `loose-texture`。新插件直接声明 `LooseModel` 和 `LooseTexture`。全部资源都走散文件时不生成 20 号归档。既有 `Add`、`Override` 和特效包保持原来的声明。
 
 ## 其他兼容能力
 
@@ -40,6 +44,7 @@ dinput8.dll 使用独立的三段数字版本号。可在 DLL 文件属性或 Mu
 | 示例 | 学习内容 | 运行条件 |
 | --- | --- | --- |
 | [Hello](examples/Hello/Hello.cpp) | 清单、查询入口、服务检测、同步完成 | 可用附带的 HelloTest 离线运行 |
+| [Loose](examples/Loose/LoosePair.hpp) | 声明模型和外部贴图，查询两个本次启动有效的键 | 自备原生文件，见[散文件接入](docs/LOOSE.md) |
 | [Effects](examples/Effects/Arrival.hpp) | 单事件注册、查询、回退和采集 | 使用模拟服务，见[离线工具](docs/TOOLS.md) |
 | [AsyncHello](examples/AsyncHello/AsyncHello.cpp) | 版本依赖、线程池任务、异步完成 | 需要 Hello 1.x 先进入 Ready，详见[清单](examples/AsyncHello/AsyncHello.musubi.ini) |
 
@@ -48,7 +53,7 @@ dinput8.dll 使用独立的三段数字版本号。可在 DLL 文件属性或 Mu
 ./Export-SDK.ps1
 ```
 
-第二条命令可单独运行，生成 `build/Musubi-SDK-2.1.0.zip`。解压后打开 `docs/index.html` 离线阅读。包内有 SDK、教程、三个示例和构建工具，无需框架源码。示例共用根目录的 `sdk/`，请保留相对路径。[教程第二节](docs/TUTORIAL.md) 演示把必要文件复制到独立工程。
+第二条命令可单独运行，生成 `build/Musubi-SDK-2.2.0.zip`。解压后打开 `docs/index.html` 离线阅读。包内有 SDK、教程、四个示例和构建工具，无需框架源码。示例共用根目录的 `sdk/`，请保留相对路径。[教程第二节](docs/TUTORIAL.md) 演示把必要文件复制到独立工程。
 
 ## 构建框架与验证依赖
 

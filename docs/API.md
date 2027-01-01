@@ -1,6 +1,6 @@
-# Musubi API 参考 · 2.1.0
+# Musubi API 参考 · 2.2.0
 
-适用 Windows x64 · MusubiAPI 2.1.0 · ABI 1 · [对应 SDK](../sdk/Hybrid.h)。游戏版本按玩家界面写 1.28.08，旧头文件中的 1.28.8.0 对应 EXE ProductVersion。游戏专用能力在其他镜像或离线宿主可能不可用。
+适用 Windows x64 · MusubiAPI 2.2.0 · ABI 1 · [对应 SDK](../sdk/Hybrid.h)。游戏版本按玩家界面写 1.28.08，旧头文件中的 1.28.8.0 对应 EXE ProductVersion。游戏专用能力在其他镜像或离线宿主可能不可用。
 
 [从 Hello 开始](TUTORIAL.md) · [声明及布局](TYPES.md) · [全部函数 CSV](API.csv) · [事件和宿主入口](#contracts)
 
@@ -336,10 +336,10 @@ int se = s && s->version == 1 && s->size >= 40 && s->seLevel ? s->seLevel() : -1
 |---|---:|---|
 |reserve|16|旧版独占模式。初始 start 中预留，首个请求同步回调，由旧提供方接管路由。|
 |state|24|按 token 读取 HybridArchiveState，登记成功后异步检查。|
-|registerPackage|32|初始 start 提交一批 Add、NativeAdd 或 Override。成功返回 1。与旧独占模式冲突。|
-|resolve|40|Transferred 后按登记名称查询自己的条目。成功写入归档号和行号并返回 1。|
+|registerPackage|32|[散文件接入](LOOSE.md)要求 API 2.2.0 或更新版本。初始 start 提交一批 Add、NativeAdd、Override、LooseModel 或 LooseTexture。成功返回 1。与旧独占模式冲突。|
+|resolve|40|Transferred 后按登记名称查询自己的归档条目。散文件返回 0。成功写入归档号和行号并返回 1。|
 |copyResource|48|Armed 至 Transferred，按名称取得自己的校验后字节。空指针和零容量查询长度。失败返回零。|
-|nativeKey|56|游戏线程按局部名查询自己的 NativeAdd。仅 Ready 时可用，Pending 可稍后重试。|
+|nativeKey|56|游戏线程按局部名查询自己的 NativeAdd、LooseModel 或 LooseTexture。仅 Ready 时可用，Pending 可稍后重试。|
 |acquireEffect|64|获取本插件 Add 的 G1E 或 G1T 只读视图，预填 size。成功后持有租约。|
 |releaseEffect|72|由原插件归还租约一次，之后停止使用视图。|
 |parseEffect|80|Transferred 后在原生特效创建线程解析 G1E，返回借用对象或零。|

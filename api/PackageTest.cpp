@@ -2,6 +2,7 @@
 #include "Api.cpp"
 #include <thread>
 #include <psapi.h>
+#include "../examples/Loose/LoosePair.hpp"
 struct Declarations {
     std::deque<std::string> strings;
     std::vector<HybridArchiveEntry> rows;
@@ -52,6 +53,62 @@ int wmain(int argc,wchar_t** argv){
     namespace nk=ar::nativeKeys;
     using K=HybridNativeKeyState;
     uint32_t id=9;
+    if(mode==L"loose"||mode==L"mixed"||mode==L"reject-loose"){
+        bool mixed=mode==L"mixed";
+        y.directory=(root/"mods"/"Example.Folder").native();
+        z.directory=(root/"mods"/"Second").native();
+        Declarations left(y.directory),right(z.directory);
+        HybridArchivePackage l{sizeof(l),uint32_t(left.rows.size()),left.rows.data(),nullptr,nullptr};
+        HybridArchivePackage r{sizeof(r),uint32_t(right.rows.size()),right.rows.data(),nullptr,nullptr};
+        HybridHost host{};
+        host.size=sizeof(host);host.abi=HYBRID_ABI;host.token=&y;host.services=&services;
+        looseExample::Keys pair{};
+        if(mode==L"loose"){
+            VERIFY(left.rows.size()==2);
+            HybridArchiveEntry pairRows[]={left.rows[0],left.rows[1]};
+            VERIFY(looseExample::submit(&host,pairRows));
+        }else VERIFY(s->registerPackage(&y,&l));
+        VERIFY(s->registerPackage(&z,&r));
+        x.state=y.state=z.state=Accepted;
+        ar::arm(1);
+        if(mode==L"reject-loose"){VERIFY(ar::phase==ar::State::Failed);return 0;}
+        VERIFY(ar::phase==ar::State::Armed);
+        VERIFY(nk::checkMounts(mixed?21:20)==K::Ready&&nk::checkMounts(19)==K::Pending&&nk::checkMounts(22)==K::Conflict);
+        VERIFY(nk::checkMounts(mixed?20:21)==(mixed?K::Pending:K::Conflict));
+        VERIFY(ar::cache::activePins.size()==3);
+        VERIFY(looseExample::query(&host,pair)==K::Pending&&!pair.model&&!pair.texture);
+        openFake();
+        VERIFY(ar::phase==ar::State::Transferred);
+        VERIFY(looseExample::query(&host,pair)==K::Ready&&pair.model&&pair.texture&&pair.model!=pair.texture);
+        std::set<uint32_t> keys;
+        for(auto owner:{&y,&z})for(auto& rec:ar::batches.at(owner->id).rows){
+            auto name=rec.name.c_str()+1;
+            uint32_t slot=55,row=66;
+            if(ar::isLoose(rec.mode)){
+                VERIFY(rec.row==UINT32_MAX&&rec.offset==0&&rec.loose.starts_with("mods/"));
+                VERIFY(!s->resolve(owner,name,&slot,&row)&&slot==55&&row==66);
+                VERIFY(s->nativeKey(owner,name,&id)==K::Ready&&keys.insert(id).second);
+                int idx=nk::byId(1,id,-1)-nk::firstIndex;
+                VERIFY(idx>=0&&idx<int(nk::ordered.size())&&nk::ordered[idx]==&rec);
+                auto expected=owner==&z?"mods/Second/resources/blue.g1t":
+                    rec.mode==ar::Mode::LooseModel?"mods/Example.Folder/resources/hero.mdltexpk":"mods/Example.Folder/resources/blue.g1t";
+                VERIFY(std::string(rec.nativeName())==expected);
+                HANDLE writer=CreateFileW((root/rec.loose).c_str(),GENERIC_WRITE,FILE_SHARE_READ,nullptr,OPEN_EXISTING,0,nullptr);
+                VERIFY(writer==INVALID_HANDLE_VALUE&&GetLastError()==ERROR_SHARING_VIOLATION);
+            }else{
+                VERIFY(mixed&&s->resolve(owner,name,&slot,&row)&&slot==20&&row==0);
+                VERIFY(std::string(rec.nativeName())==rec.full.substr(1));
+            }
+            auto bytes=s->copyResource(owner,name,nullptr,0);
+            VERIFY(bytes==rec.bytes&&bytes);
+            ar::Bytes out(bytes);
+            VERIFY(!s->copyResource(owner,name,out.data(),bytes-1));
+            VERIFY(s->copyResource(owner,name,out.data(),bytes)==bytes&&ar::cache::digest(out)==rec.digest);
+        }
+        VERIFY(keys.size()==3&&s->nativeKey(&z,"Hero/Model",&id)==K::Invalid&&!id);
+        VERIFY(fs::exists(root/"archive"/"archive_20.lnk")==mixed);
+        puts("loose-ok");return 0;
+    }
     if(mode==L"keys"||mode==L"flip"){
         nk::Plan plan;
         VERIFY(nk::allocate(2,[](auto k){return k==nk::low;},plan)==K::Exhausted&&!plan.keys[0]);
@@ -154,6 +211,8 @@ int wmain(int argc,wchar_t** argv){
         VERIFY(s->resolve(&y,birds[0].name,&slot,&row)&&slot==20);
         puts("large-copy-ok");return 0;
     }
+    const bool migrated=mode==L"migrated";
+    if(migrated)mode=L"both";
     bool spear=mode!=L"bird",bird=mode!=L"spear";
     if(mode==L"badbase")d.baseIndex++;
     if(mode==L"new-as-override"){d.mode=HybridArchiveMode::Add;d.baseIndex=0;}
@@ -222,13 +281,18 @@ int wmain(int argc,wchar_t** argv){
         VERIFY(s->registerEffect(&y,birds[49].name,birds[50].name,&real)==K::Ready);
         VERIFY(real.pack&&real.event&&real.visual==real.event+32&&!s->resolveEffect(&y,real.pack));
         HybridEffectIds invalid{sizeof(invalid)};
-        VERIFY(s->registerEffect(&y,birds[0].name,birds[22].name,&invalid)==K::Unsupported);
+        VERIFY(s->registerEffect(&y,birds[0].name,birds[22].name,&invalid)==(migrated?K::Invalid:K::Unsupported));
         VERIFY(!invalid.event&&!s->resolveEffect(&y,0xff41));
     }
     if(spear)VERIFY(s->resolve(&x,first.rows[0].name,&slot,&row)&&slot==20&&row==0);
     if(bird)for(unsigned i=0;i<b.count;i++){
         auto full=[](auto& entry){return (entry.mode==HybridArchiveMode::NativeAdd?std::string("JINGYUNIAODATABASEPROBE/"):std::string{})+entry.name;};
-        VERIFY(s->resolve(&y,birds[i].name,&slot,&row)&&slot==20&&row==int(spear)+std::count_if(birds,birds+b.count,[&](const auto& r){return full(r)<full(birds[i]);}));
+        if(migrated&&i<12){
+            VERIFY(!s->resolve(&y,birds[i].name,&slot,&row));
+            VERIFY(ar::isLoose(ar::batches.at(y.id).rows[i].mode));
+            continue;
+        }
+        VERIFY(s->resolve(&y,birds[i].name,&slot,&row)&&slot==20&&row==int(spear)+std::count_if(birds+(migrated?12:0),birds+b.count,[&](const auto& r){return full(r)<full(birds[i]);}));
         VERIFY(!s->resolve(&x,birds[i].name,&slot,&row));
     }
     return 0;

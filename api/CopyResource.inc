@@ -21,7 +21,7 @@ bool mappedCopy(const unsigned char* src,U length,const char* expected,void* out
     }
 }
 bool verifiedCopy(const Record& row,void* out){
-    InputFile file(payload);
+    InputFile file(row.loose.empty()?payload:fs::path(paths::root)/row.loose);
     auto n=file.size();
     if(row.bytes>archiveLimits::item||row.offset>n||row.bytes>n-row.offset||row.digest.size()!=64)return false;
     SYSTEM_INFO sys{};GetSystemInfo(&sys);

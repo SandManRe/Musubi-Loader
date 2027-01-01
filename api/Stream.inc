@@ -55,7 +55,10 @@ void streamItem(const fs::path& path,Q offset,Q length,bool whole,const std::str
 }
 
 struct Source {Record* record;fs::path path;std::string owner;};
+using Pins=std::vector<std::unique_ptr<InputFile>>;
+Pins activePins;
 struct Plan {
+    Pins pins;
     std::map<std::string,Source> sources;
     std::vector<Item> items;
     Bytes scratch=Bytes(archiveLimits::chunk);

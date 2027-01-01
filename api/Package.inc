@@ -2,13 +2,18 @@
 // Inside archives. Registration retains copies of values, never descriptor pointers.
 namespace fs=std::filesystem;
 using namespace archiveFormat;
+using Mode=HybridArchiveMode;
+constexpr bool isLoose(Mode mode){return mode==Mode::LooseModel||mode==Mode::LooseTexture;}
+constexpr bool isNative(Mode mode){return mode==Mode::NativeAdd||isLoose(mode);}
+static_assert(U(Mode::NativeAdd)==2 && U(Mode::LooseModel)==3 && U(Mode::LooseTexture)==4);
 struct Record {
     std::string name,digest;
     HybridArchiveMode mode;
     U base,index;
     U row=UINT32_MAX;
     Q offset{}; U bytes{};
-    std::string full;
+    std::string full,loose;
+    const char* nativeName()const{return loose.empty()?full.c_str()+1:loose.c_str();}
 };
 struct Batch { Request request; std::vector<Record> rows; };
 std::map<std::string,Batch> batches;
@@ -41,12 +46,12 @@ uint32_t submit(void* token,const HybridArchivePackage* p) try {
         auto key=normalize(d.name);
         if(!keys.insert(key).second)return 0;
         auto full=key;
-        if(d.mode==HybridArchiveMode::NativeAdd){
+        if(isNative(d.mode)){
             auto owner=normalize(e->id);
             if(owner.find('/',1)!=std::string::npos||owner.size()+key.size()>241)return 0;
             full=owner+key;
         }
-        if(d.mode==HybridArchiveMode::Add||d.mode==HybridArchiveMode::NativeAdd){if(d.baseArchive||d.baseIndex)return 0;}
+        if(d.mode==HybridArchiveMode::Add||isNative(d.mode)){if(d.baseArchive||d.baseIndex)return 0;}
         else if(d.mode!=HybridArchiveMode::Override||d.baseArchive>=20)return 0;
         b.rows.push_back({key,hexDigest(d.sha256),d.mode,d.baseArchive,d.baseIndex});
         b.rows.back().full=std::move(full);

@@ -62,11 +62,13 @@ void checkBase(Bytes& scratch,const fs::path& dir,const Record& r,const std::str
     check(n && get<Q>(row,16)==n && !get<Q>(row,24),"unsupported-base-format");
     streamItem(p,get<Q>(row,0),n,false,hexDigest(expected.c_str()),scratch,[](const unsigned char*,U){});
 }
-Pack assemble(const fs::path& dir,Plan& plan){
+#include "Loose.inc"
+std::unique_ptr<Pack> assemble(const fs::path& dir,Plan& plan){
     #include "Base.inc"
     auto names=originals(dir);
     auto& sources=plan.sources;
     Q total=0;
+    U nativeCount=0;
     for(auto& [id,b]:batches){
         auto dirMod=fs::path(b.request.owner->directory);
         check(dirMod.is_absolute(),"no-mod-directory");
@@ -86,6 +88,8 @@ Pack assemble(const fs::path& dir,Plan& plan){
             auto& r=*it->second;pending.erase(it);
             check(file.size()<=128 && file[0]!='.' && file.back()!='.' &&
               file.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-")==std::string::npos,"invalid-filename");
+            selectRoute(r,base);
+            if(isNative(r.mode))++nativeCount;
             auto pos=names.find(r.full);
             if(r.mode!=HybridArchiveMode::Override)check(pos==names.end()&&base=="-","add-collides");
             else{
@@ -93,11 +97,14 @@ Pack assemble(const fs::path& dir,Plan& plan){
                 checkBase(plan.scratch,dir,r,base);
             }
             auto path=folder/file;
+            if(isLoose(r.mode))r.loose=looseRoute(dirMod,file,r.mode);
             plain(path);
             auto size=fs::file_size(path);
             check(size && size<=archiveLimits::item,"bad-size");
-            total+=aligned(size);
-            check(total<=archiveLimits::payload,"archive-budget");
+            if(!isLoose(r.mode)){
+                total+=aligned(size);
+                check(total<=archiveLimits::payload,"archive-budget");
+            }
             check(sources.size()<65535,"too-many-entries");
             r.bytes=U(size);
             auto [previous,inserted]=sources.try_emplace(r.full,Source{&r,std::move(path),id});
@@ -110,11 +117,25 @@ Pack assemble(const fs::path& dir,Plan& plan){
         check(pending.empty(),"missing-resource");
     }
     auto& items=plan.items;
+    std::set<std::string> routes;
+    Q looseBytes=0;
     for(auto& [key,s]:sources){
+        if(isLoose(s.record->mode)){
+            check(nativeCount<=nativeKeys::capacity,"loose-key-capacity");
+            pinLoose(plan,s,names,routes);
+            looseBytes+=s.record->bytes;
+            continue;
+        }
         s.record->row=U(items.size());
         items.push_back({key,s.path,s.record->bytes,0});
     }
-    Pack pack(items);
+    if(!plan.pins.empty()){
+        char msg[128]{};
+        sprintf_s(msg,"verified=%zu bytes=%llu archiveRows=%zu",plan.pins.size(),looseBytes,items.size());
+        logger("loose-plan",msg);
+    }
+    if(items.empty())return {};
+    auto pack=std::make_unique<Pack>(items);
     for(const auto& item:items)sources.at(item.name).record->offset=item.offset;
     return pack;
 }
