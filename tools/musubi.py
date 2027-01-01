@@ -5,7 +5,22 @@ from hashlib import sha256
 from struct import unpack_from
 import argparse, csv, re, struct, stat
 import sys
-LIMIT = 64 << 20
+LIMIT = 64 << 20  # effects only
+ARCHIVE_LIMIT = 384 << 20
+BUDGET = 512 << 20
+CHUNK = 1 << 20
+
+def transfer_bytes(src, length, out=None):
+    check(0 < length <= ARCHIVE_LIMIT, 'invalid or oversized payload')
+    h = sha256()
+    while length:
+        block = src.read(min(CHUNK, length))
+        check(block, 'short payload')
+        h.update(block)
+        if out is not None:
+            check(out.write(block) == len(block), 'short write')
+        length -= len(block)
+    return h.hexdigest()
 
 
 
@@ -64,6 +79,14 @@ class Archive:
         pos = bisect_left(self.index, (key, -1))
         if pos < len(self.index) and self.index[pos][0] == key:
             return self.index[pos][1]
+
+    def transfer(self, j, out=None):
+        check(0 <= j < len(self.rows), "row outside archive")
+        p, length, stored, flag = self.rows[j]
+        check(not flag and stored == length, "compressed entry not supported")
+        with self.path.open("rb") as f:
+            f.seek(p)
+            return transfer_bytes(f, length, out)
 
     def read(self, j, limit=LIMIT):
         check(0 <= j < len(self.rows), "row outside archive")
@@ -161,12 +184,14 @@ def validate(archives, mods):
             hits=[(arc,row) for arc in archives if (row:=arc.lookup(full)) is not None]
             if mode=='Override':
                 check(hits and (hits[-1][0].slot,hits[-1][1])==(a,j),name+' override target')
-                check(digest(hits[-1][0].read(j))==base.lower(),name+' base digest')
+                check(hits[-1][0].transfer(j)==base.lower(),name+' base digest')
             else:
                 check(not hits and base=='-' and a==j==0,name+' invalid addition')
-            data=payload(folder/file)
-            total+=(len(data)+2047)&~2047
-            check(total<=256<<20 and digest(data)==sha,name+' size or payload digest')
+            n=plain(folder/file)
+            total+=(n+2047)&~2047
+            check(0<n<=ARCHIVE_LIMIT and total<=BUDGET,name+' size or payload digest')
+            with (folder/file).open('rb') as src:
+                check(transfer_bytes(src,n)==sha and not src.read(1),name+' size or payload digest')
             result[full]=(owner,mode,sha)
         check(not pending,owner+' missing manifest entry')
     check(len(result)<=65535,'too many entries')
@@ -267,11 +292,21 @@ def main():
                 name=arc.names[j].decode('ascii','backslashreplace')
                 if a.name and a.name.upper() not in name.upper():continue
                 _,n,_,flag=arc.rows[j]
-                sha=digest(arc.read(j)) if a.row is not None and not flag and 0<n<=LIMIT else ''
+                sha=arc.transfer(j) if a.row is not None and not flag and 0<n<=ARCHIVE_LIMIT else ''
                 output.writerow([a.slot,j,name,n,flag,sha])
         else:
             destination(a.out,root)
-            b=arc.read(a.row,128<<20 if a.visual is not None else LIMIT)
+            if a.visual is None:
+                out=a.out.open('xb')
+                try:
+                    with out:
+                        sha=arc.transfer(a.row,out)
+                except BaseException:
+                    a.out.unlink(missing_ok=True)
+                    raise
+                print(arc.rows[a.row][1],sha)
+                return
+            b=arc.read(a.row,128<<20)
             if a.visual is not None:
                 matches=[(p,n) for k,_,p,n,_,_ in entries(b) if k==a.visual]
                 check(len(matches)==1,'missing or ambiguous visual')

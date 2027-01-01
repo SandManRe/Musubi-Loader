@@ -1,6 +1,6 @@
 # HybridArchives 接入指南
 
-适用 MusubiAPI 2.0.0，Windows x64，ABI 1。此页描述当前接口。NativeAdd 已在模型、贴图和单事件特效包上实测。能力以服务表长度和函数指针为准。见 [离线工具](TOOLS.md)。
+适用 MusubiAPI 2.1.0，Windows x64，ABI 1。此页描述当前接口。NativeAdd 已在模型、贴图和单事件特效包上实测。能力以服务表长度和函数指针为准。见 [离线工具](TOOLS.md)。
 
 ## 选择操作
 
@@ -22,7 +22,9 @@ Add 和 Override 使用完整名称，如 `ExampleMod/UI/Portrait`。当前服�
 ExampleMod/UI/Portrait	portrait.kslt	-
 ```
 
-第一列是与代码声明相同的资源名，最长 240 个 ASCII 字符，按斜杠分段，每段用字母、数字、下划线、连字符和非开头的点号。第二列是 resources 直属文件的文件名，限 128 个 ASCII 字符，禁止路径、空格和重解析点。第三列 Add 和 NativeAdd 填减号，Override 填原版未压缩条目载荷的 SHA-256。声明中的 sha256 始终是新文件内容的 SHA-256，使用 64 个十六进制字符。更新文件要同步更新声明。单项至多 64 MiB，每次合并对齐后至多 256 MiB。当前基线为 Steam 1.28.08。
+第一列是与代码声明相同的资源名，最长 240 个 ASCII 字符，按斜杠分段，每段用字母、数字、下划线、连字符和非开头的点号。第二列是 resources 直属文件的文件名，限 128 个 ASCII 字符，禁止路径、空格和重解析点。第三列 Add 和 NativeAdd 填减号，Override 填原版未压缩条目载荷的 SHA-256。声明中的 sha256 始终是新文件内容的 SHA-256，使用 64 个十六进制字符。更新文件要同步更新声明。单项至多 384 MiB，所有插件每项向上对齐到 2048 字节后合计至多 512 MiB。K300 目录另计，最多 2 MiB。当前基线为 Steam 1.28.08。
+
+2.1.0 在启动时用 1 MiB 缓冲区分块校验资源并计算归档摘要。首次构建会再读一次源文件，写入临时文件并校验后发布。缓存命中仍需读取源文件和校验缓存内容。容量上限不代表预分配或帧率保证。压缩原版条目仍不支持 Override，特效解析仍有独立的 64 MiB 限制。旧版和新版使用相同 ABI，依赖大文件的插件需注明要求 API 2.1.0 或更高版本。
 
 ## 登记
 
@@ -49,7 +51,7 @@ bool registerPortrait(const HybridHost* h, const char* newDigest) {
 - Reserved 表示等待归档方案确定。Armed 后已验证并发布。需要提前准备 UI 数据时可以开始 copyResource。
 - Dispatching 时首个归档请求线程同步调用 onFirst。path 仅本次有效，成功返回 1。不得接管文件入口、递归打开游戏归档、等待其他插件或执行耗时 I/O。
 - Transferred 表示首次分派成功，此时可以调用 resolve。它只解析调用者自己的条目。实际挂载和游戏内显示仍需由客户端核验。
-- copyResource 在 Armed、Dispatching、Transferred 可用。第一次传 nullptr 和零查询长度，第二次传调用者缓冲区和容量。返回实际字节数，零表示失败。同步读取会校验载荷，不要在渲染循环反复调用。原生加载器借用数据时保持缓冲区地址稳定。
+- copyResource 在 Armed、Dispatching、Transferred 可用。第一次传 nullptr 和零查询长度，第二次传调用者缓冲区和容量。返回实际字节数，零表示失败。同步读取会映射并校验载荷，调用者仍需分配整项缓冲区。失败时丢弃输出。不要在渲染循环反复调用。原生加载器借用数据时保持缓冲区地址稳定。
 - None、Failed、Unsupported 或 Conflict 时停止等待并记录失败。重复名称、两个覆盖相同目标、来源不匹配或损坏资源均不能静默覆盖。批次失败可能影响所有参与者。宿主不合并文件内部内容。
 - 旧 reserve 是独占交接。多包 registerPackage 模式不允许混用 reserve。不要从旧表读取新增成员，详见 [API 参考](API.md#hybridarchives)。
 

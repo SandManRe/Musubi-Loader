@@ -51,7 +51,8 @@ std::map<std::string,Origin> originals(const fs::path& dir){
     }
     return names;
 }
-void checkBase(const fs::path& dir,const Record& r,const std::string& expected){
+#include "Stream.inc"
+void checkBase(Bytes& scratch,const fs::path& dir,const Record& r,const std::string& expected){
     char file[40];sprintf_s(file,"archive_%02u.lnk",r.base);
     auto p=dir/file;
     auto h=read(p,32,0,32);
@@ -59,14 +60,12 @@ void checkBase(const fs::path& dir,const Record& r,const std::string& expected){
     auto row=read(p,32,32+32ull*r.index,32);
     auto n=get<Q>(row,8);
     check(n && get<Q>(row,16)==n && !get<Q>(row,24),"unsupported-base-format");
-    check(digest(read(p,64<<20,get<Q>(row,0),n))==hexDigest(expected.c_str()),"base-mismatch");
+    streamItem(p,get<Q>(row,0),n,false,hexDigest(expected.c_str()),scratch,[](const unsigned char*,U){});
 }
-using Triple=std::array<Bytes,3>;
-Triple assemble(const fs::path& dir){
+Pack assemble(const fs::path& dir,Plan& plan){
     #include "Base.inc"
     auto names=originals(dir);
-    struct Source {Record* record;Bytes data;std::string owner;};
-    std::map<std::string,Source> sources;
+    auto& sources=plan.sources;
     Q total=0;
     for(auto& [id,b]:batches){
         auto dirMod=fs::path(b.request.owner->directory);
@@ -91,12 +90,17 @@ Triple assemble(const fs::path& dir){
             if(r.mode!=HybridArchiveMode::Override)check(pos==names.end()&&base=="-","add-collides");
             else{
                 check(pos!=names.end() && pos->second==Origin{r.base,r.index},"override-target");
-                checkBase(dir,r,base);
+                checkBase(plan.scratch,dir,r,base);
             }
-            auto data=read(folder/file,64<<20);
-            total+=aligned(data.size());
-            check(total<=256ull<<20 && digest(data)==r.digest,"size-or-content-mismatch");
-            auto [previous,inserted]=sources.try_emplace(r.full,Source{&r,std::move(data),id});
+            auto path=folder/file;
+            plain(path);
+            auto size=fs::file_size(path);
+            check(size && size<=archiveLimits::item,"bad-size");
+            total+=aligned(size);
+            check(total<=archiveLimits::payload,"archive-budget");
+            check(sources.size()<65535,"too-many-entries");
+            r.bytes=U(size);
+            auto [previous,inserted]=sources.try_emplace(r.full,Source{&r,std::move(path),id});
             if(!inserted){
                 auto message=previous->second.owner+" + "+id+" key="+r.full;
                 logger("archive-conflict",message.c_str());
@@ -105,20 +109,13 @@ Triple assemble(const fs::path& dir){
         }
         check(pending.empty(),"missing-resource");
     }
-    std::vector<Item> items;
+    auto& items=plan.items;
     for(auto& [key,s]:sources){
         s.record->row=U(items.size());
-        items.push_back({key,{},U(s.data.size()),0});
+        items.push_back({key,s.path,s.record->bytes,0});
     }
     Pack pack(items);
-    pack.directory.resize(pack.length);
-    for(auto& i:items){
-        auto& source=sources.at(i.name);
-        source.record->offset=i.offset;
-        source.record->bytes=i.size;
-        auto& data=source.data;
-        memcpy(pack.directory.data()+i.offset,data.data(),data.size());
-    }
-    return {std::move(pack.directory),std::move(pack.order),std::move(pack.load)};
+    for(const auto& item:items)sources.at(item.name).record->offset=item.offset;
+    return pack;
 }
 }

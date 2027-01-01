@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+#include "ArchiveLimits.h"
 #include <windows.h>
 #include <bcrypt.h>
 #include <array>
@@ -18,7 +19,7 @@ static bool ordinary(const fs::path& p){
 static bool info(HANDLE h,BY_HANDLE_FILE_INFORMATION& i){
     return GetFileInformationByHandle(h,&i) &&
         !(i.dwFileAttributes&(FILE_ATTRIBUTE_DIRECTORY|FILE_ATTRIBUTE_REPARSE_POINT)) &&
-        !i.nFileSizeHigh && i.nFileSizeLow && i.nFileSizeLow<=300u*1024*1024;
+        !i.nFileSizeHigh && i.nFileSizeLow && i.nFileSizeLow<=archiveLimits::object;
 }
 struct Object {
     fs::path path;

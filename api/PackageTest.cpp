@@ -1,6 +1,7 @@
 #define ARCHIVE_FIXTURE
 #include "Api.cpp"
 #include <thread>
+#include <psapi.h>
 struct Declarations {
     std::deque<std::string> strings;
     std::vector<HybridArchiveEntry> rows;
@@ -119,6 +120,40 @@ int wmain(int argc,wchar_t** argv){
         puts("effects-ok");return 0;
     }
     if(mode==L"empty"){ar::arm(1);VERIFY(ar::phase==ar::State::None);return 0;}
+    if(mode==L"large"||mode==L"oversize"||mode==L"large-override"){
+        VERIFY(s->registerPackage(&y,&b));
+        if(mode==L"large-override")VERIFY(s->registerPackage(&x,&a));
+        x.state=y.state=Accepted;
+        ar::arm(1);
+        if(mode==L"oversize"){VERIFY(ar::phase==ar::State::Failed);return 0;}
+        VERIFY(ar::phase==ar::State::Armed);
+        PROCESS_MEMORY_COUNTERS_EX counters{};
+        VERIFY(GetProcessMemoryInfo(GetCurrentProcess(),reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&counters),sizeof counters));
+        printf("assembly-peak-commit=%llu\n",static_cast<unsigned long long>(counters.PeakPagefileUsage));
+        if(argc==3){puts("fixture-ready");fflush(stdout);VERIFY(getchar()=='x');}
+        auto verifyCopy=[&](Entry& owner,const HybridArchiveEntry& entry){
+            auto key=entry.name;
+            auto n=s->copyResource(&owner,key,nullptr,0);
+            if(!n||n>archiveLimits::item)return false;
+            ar::Bytes out(n,0x55);
+            if(s->copyResource(&owner,key,out.data(),n-1))return false;
+            if(s->copyResource(&owner,key,out.data(),n)!=n||ar::cache::digest(out)!=ar::hexDigest(entry.sha256))return false;
+            return true;
+        };
+        for(unsigned i=0;i<b.count;i++)VERIFY(verifyCopy(y,birds[i]));
+        if(mode==L"large-override")VERIFY(verifyCopy(x,d));
+        auto& rec=ar::batches.at(y.id).rows[0];
+        rec.digest[0]^=1;
+        ar::Bytes sentinel(rec.bytes,0x55);
+        VERIFY(!s->copyResource(&y,birds[0].name,sentinel.data(),rec.bytes));
+        VERIFY(std::all_of(sentinel.begin(),sentinel.end(),[](auto c){return c==0x55;}));
+        rec.digest[0]^=1;
+        openFake();
+        VERIFY(ar::phase==ar::State::Transferred);
+        uint32_t slot{},row{};
+        VERIFY(s->resolve(&y,birds[0].name,&slot,&row)&&slot==20);
+        puts("large-copy-ok");return 0;
+    }
     bool spear=mode!=L"bird",bird=mode!=L"spear";
     if(mode==L"badbase")d.baseIndex++;
     if(mode==L"new-as-override"){d.mode=HybridArchiveMode::Add;d.baseIndex=0;}

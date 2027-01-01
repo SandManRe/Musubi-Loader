@@ -33,7 +33,7 @@ struct Cache {
             auto p=dir/leaves[i];
             if(!present(p))continue;
             plain(p);
-            check(fs::file_size(p)<(300ull<<20),"foreign-size");
+            check(fs::file_size(p)<=archiveLimits::object,"foreign-size");
             auto hash=game::digest(p);
             check(hash.size()==64,"unreadable-cache");
             auto object=store/(hash+".bin");
@@ -44,6 +44,38 @@ struct Cache {
         }
     }
     unsigned hits{};
+    void stagePayload(Plan& plan,const Pack& pack){
+        const auto hash=plan.stream(pack);
+        const auto path=store/(hash+".bin");
+        if(present(path))++hits;
+        else{
+            // Only a completely written, verified object may receive its final name.
+            auto tmp=store/(hash+"."+std::to_string(GetCurrentProcessId())+"."+
+                            std::to_string(GetTickCount64())+".partial");
+            HANDLE out=CreateFileW(tmp.c_str(),GENERIC_WRITE|DELETE,0,nullptr,CREATE_NEW,
+                                   FILE_ATTRIBUTE_NORMAL,nullptr);
+            check(out!=INVALID_HANDLE_VALUE,"object-create");
+            try{
+                check(plan.stream(pack,out)==hash,"source-changed");
+                check(!!FlushFileBuffers(out),"object-write");
+                const auto bytes=path.native().size()*sizeof(wchar_t);
+                Bytes raw(sizeof(FILE_RENAME_INFO)+bytes);
+                auto info=reinterpret_cast<FILE_RENAME_INFO*>(raw.data());
+                info->FileNameLength=DWORD(bytes);
+                memcpy(info->FileName,path.c_str(),bytes);
+                check(!!SetFileInformationByHandle(out,FileRenameInfo,info,DWORD(raw.size())),"object-rename");
+            }catch(...){
+                FILE_DISPOSITION_INFO dispose{TRUE};
+                SetFileInformationByHandle(out,FileDispositionInfo,&dispose,sizeof dispose);
+                CloseHandle(out);
+                throw;
+            }
+            CloseHandle(out);
+        }
+        plain(path);
+        check(fs::file_size(path)==pack.length&&game::digest(path)==hash,"corrupt-cache");
+        next[0]=path;
+    }
     void stage(unsigned i,const Bytes& data){
         auto hash=digest(data);
         auto p=store/(hash+".bin");
@@ -93,8 +125,11 @@ bool prepare(bool active) try {
     Cache cache(fs::path(paths::root)/L"archive");
     if(active){
         try{
-            auto data=assemble(cache.dir);
-            for(unsigned i=0;i<3;++i)cache.stage(i,data[i]);
+            Plan plan;
+            auto pack=assemble(cache.dir,plan);
+            cache.stagePayload(plan,pack);
+            cache.stage(1,pack.order);
+            cache.stage(2,pack.load);
             logger("archive-objects",cache.hits==3?"reused":"built");
             session::watch(cache.dir,cache.next);
             payload=cache.next[0];
