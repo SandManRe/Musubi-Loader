@@ -40,7 +40,7 @@ void publishLocal(uintptr_t input) try {
         if(it!=listeners.end())for(auto l:it->second)if(l.owner->state==Ready)targets.push_back(l);
     }
     if(!reported.exchange(true))logger("PlayerInput.v1","first-local-input owner=MusubiAPI");
-    for(auto l:targets)try{l.fn(l.context,"HybridAPI",hybrid14::inputTopic,&data,sizeof(data));}
+    for(auto l:targets)try{l.fn(l.context,l.modernInput?"MusubiAPI":"HybridAPI",hybrid14::inputTopic,&data,sizeof(data));}
         catch(...){logger("listener-exception",l.owner->id);}
 }catch(...){}
 void update(uintptr_t input){

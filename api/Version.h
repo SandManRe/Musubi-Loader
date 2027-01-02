@@ -5,7 +5,7 @@
 
 #pragma once
 #define MUSUBI_API_MAJOR 2
-#define MUSUBI_API_MINOR 2
+#define MUSUBI_API_MINOR 4
 #define MUSUBI_API_PATCH 0
 #define MUSUBI_API_STRING_IMPL(x) #x
 #define MUSUBI_API_STRING(x) MUSUBI_API_STRING_IMPL(x)

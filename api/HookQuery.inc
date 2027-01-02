@@ -6,7 +6,17 @@
 namespace hookQuery {
 using State=HybridHookState;
 using Snapshot=HybridHookSnapshot;
-struct Site {const char* point;uint32_t rva,length;unsigned char expected[14];};
+// Keep physical and logical identity private. The public snapshot retains both raw ids.
+bool hostClaim(const Entry*);
+struct Observation : Snapshot {
+    uint32_t claimedByHost{},ownedByHost{};
+    const char* mismatch() const {
+        if(!*claimedBy || !*ownerId) return "null";
+        if(claimedByHost || ownedByHost) return claimedByHost==ownedByHost?"false":"true";
+        return strcmp(ownerId,claimedBy)?"true":"false";
+    }
+};
+struct Site {const char* point;uint32_t rva,length;unsigned char expected[16];};
 constexpr Site sites[]={
         {"TextLookup",0x1152330,14,{0x44,0x8b,0xc2,0x8b,0x91,0x98,0x0e,0,0,0xe9,2,0,0,0}},
         {"GuardianLookup",0x7b9c00,10,{0x48,0x89,0x5c,0x24,8,0x48,0x89,0x74,0x24,0x10}},
@@ -19,8 +29,8 @@ constexpr Site sites[]={
         {"MotionSelector",0x8662c0,14,{0x48,0x8b,0xc4,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57}},
         {"PlayerInput.v1",0x871d70,14,{0x40,0x55,0x53,0x57,0x48,0x8d,0x6c,0x24,0xb9,0x48,0x81,0xec,0xb0,0}},
         {"ItemUseAnswer",0x8a37c0,12,{0x40,0x53,0x48,0x83,0xec,0x20,0x8b,0xd9,0x33,0xc9,0xe8,0xb1}},
-        {"CommonWindowTick",0xf31df0,12,{0x48,0x8b,0xc4,0x53,0x57,0x48,0x81,0xec,0xc8,0,0,0}}
-
+        {"CommonWindowTick",0xf31df0,12,{0x48,0x8b,0xc4,0x53,0x57,0x48,0x81,0xec,0xc8,0,0,0}},
+        {"ResourceDestroy",0x8bdc40,16,{0x40,0x57,0x48,0x83,0xec,0x30,0x48,0xc7,0x44,0x24,0x20,0xfe,0xff,0xff,0xff,0x48}}
 };
 using Bytes=std::array<unsigned char,16>;
 struct Image { uintptr_t base{}; std::wstring path; };
@@ -47,12 +57,15 @@ struct Process {
 template<size_t N> void copyId(char (&out)[N],const std::string& id){
     if(id.size()<N) std::memcpy(out,id.c_str(),id.size()+1);
 }
-void identify(const std::wstring& file,Snapshot& out){
+void identify(const std::wstring& file,Observation& out){
     std::lock_guard lock(gate);
     auto claim=hooks.find(out.point);
-    if(claim!=hooks.end() && claim->second) copyId(out.claimedBy,claim->second->id);
+    if(claim!=hooks.end() && claim->second){
+        copyId(out.claimedBy,claim->second->id);
+        out.claimedByHost=hostClaim(claim->second);
+    }
     if(file.empty()) return;
-    if(!_stricmp(out.module,"MusubiAPI.dll")){copyId(out.ownerId,"MusubiAPI");return;}
+    if(out.ownedByHost){copyId(out.ownerId,"MusubiAPI");return;}
     const std::string* match=nullptr;
     for(auto& [id,e]:entries){
         auto& dir=e.directory;
@@ -64,9 +77,9 @@ void identify(const std::wstring& file,Snapshot& out){
     if(match) copyId(out.ownerId,*match);
 }
 template<class Memory>
-Snapshot inspect(const Site& site,uintptr_t base,const Memory& memory){
-    Snapshot out{};
-    out.size=sizeof(out);
+Observation inspect(const Site& site,uintptr_t base,const Memory& memory){
+    Observation out{};
+    out.size=sizeof(Snapshot);
     strcpy_s(out.point,site.point);
     out.gameRva=site.rva;
     out.state=base?State::Unknown:State::Unsupported;
@@ -82,6 +95,7 @@ Snapshot inspect(const Site& site,uintptr_t base,const Memory& memory){
                         std::memcpy(out.module,leaf.data(),leaf.size());
                         out.state=State::External;
                         out.moduleRva=static_cast<uint32_t>(at-image.base);
+                        out.ownedByHost=image.base==reinterpret_cast<uintptr_t>(&__ImageBase);
                         file=std::move(image.path);
                     }
                 }
@@ -111,7 +125,7 @@ Snapshot inspect(const Site& site,uintptr_t base,const Memory& memory){
 }
 uint32_t count(){return static_cast<uint32_t>(std::size(sites));}
 const char* at(uint32_t i){return i<count()?sites[i].point:nullptr;}
-Snapshot sample(const Site& site){
+Observation sample(const Site& site){
     static const uintptr_t base=settings::verifiedGame();
     return inspect(site,base,Process{});
 }
@@ -123,8 +137,20 @@ uint32_t snapshot(const char* name,Snapshot* out) try {
     }
     return 0;
 }catch(...){return 0;}
+uint32_t hostView(const Observation& observed,Snapshot* out){
+    if(!out || out->size<sizeof(Snapshot) || observed.state!=State::External ||
+       !observed.ownedByHost || !observed.claimedByHost)return 0;
+    *out=observed;
+    strcpy_s(out->claimedBy,"MusubiAPI");
+    return 1;
+}
+uint32_t hostSnapshot(const char* name,Snapshot* out) try {
+    if(!name || !out || out->size<sizeof(Snapshot))return 0;
+    for(auto& site:sites)if(!strcmp(site.point,name))return hostView(sample(site),out);
+    return 0;
+}catch(...){return 0;}
 const HybridHooks service{sizeof(HybridHooks),1,count,at,snapshot};
-using Batch=std::array<Snapshot,std::size(sites)>;
+using Batch=std::array<Observation,std::size(sites)>;
 Batch collect(){
     Batch batch{};
     for(size_t i=0;i<batch.size();++i) batch[i]=sample(sites[i]);

@@ -1,13 +1,13 @@
-# Musubi API 参考 · 2.2.0
+# Musubi API 参考 · 2.4.0
 
-适用 Windows x64 · MusubiAPI 2.2.0 · ABI 1 · [对应 SDK](../sdk/Hybrid.h)。游戏版本按玩家界面写 1.28.08，旧头文件中的 1.28.8.0 对应 EXE ProductVersion。游戏专用能力在其他镜像或离线宿主可能不可用。
+适用 Windows x64 · MusubiAPI 2.4.0 · ABI 1 · [对应 SDK](../sdk/Hybrid.h)。游戏版本按玩家界面写 1.28.08，旧头文件中的 1.28.8.0 对应 EXE ProductVersion。游戏专用能力在其他镜像或离线宿主可能不可用。
 
 [从 Hello 开始](TUTORIAL.md) · [声明及布局](TYPES.md) · [全部函数 CSV](API.csv) · [事件和宿主入口](#contracts)
 
 ## 先看调用方向
 
 - 插件向 Loader 导出 `extern "C" __declspec(dllexport) const HybridPlugin* MusubiQueryV1()`。返回稳定描述符，无法提供时返回 nullptr。历史 HybridQueryV1 仅供兼容。宿主调用 plugin->start，插件通过 host 访问服务。旧后端及规则三张表由适配器或插件实现，供框架回调。
-- 下文收录 109 个函数指针成员，含插件 start、宿主函数、公共服务、18 个子服务和三张后端或规则表。成员声明直接来自头文件，别名形式可在 TYPES.md 搜索。表内字节数由 MSVC x64 实测 offsetof 加成员长度。优先检查宿主 abi=1，以及每张服务表 version=1。HybridNativeBackendV2 另有版本规则，nativeRoutes->backendVersion 在该表 size 至少 84 时读取。
+- 接口索引列出 123 个函数指针成员，含插件 start、宿主函数、公共服务、20 个子服务和三张后端或规则表。成员声明直接来自头文件，别名形式可在 TYPES.md 搜索。表内字节数由 MSVC x64 实测 offsetof 加成员长度。优先检查宿主 abi=1，以及每张服务表 version=1。HybridNativeBackendV2 另有版本规则，nativeRoutes->backendVersion 在该表 size 至少 84 时读取。
 - 访问 registry->find 需要按顺序检查 host 非空、size 至少 48、ABI 匹配、services 非空且 size 至少 64、服务版本、registry 非空且 size 至少 24、注册表版本及 find 指针。每一级都按本级的 size 判断。原始 SDK 中 static_assert 用于检查本地布局，不能替代运行时检查。
 
 ## 所有接口的共同约定
@@ -49,6 +49,8 @@
 |[HybridItemDefinitions](#hybriditemdefinitions)|物品定义副本|`services->itemDefinitions`|184|
 |[HybridGamepad](#hybridgamepad)|共享手柄输入|`services->gamepad`|192|
 |[HybridShortcuts](#hybridshortcuts)|手柄快捷键注册与改键|`services->shortcuts`|200|
+|[HybridResourceDestroy](#hybridresourcedestroy)|资源销毁通知|`services->resourceDestroy`|208|
+|[HybridHostIdentity](#hybridhostidentity)|宿主身份兼容|`services->hostIdentity`|216|
 |[HybridNativeBackend](#hybridnativebackend)|旧后端 V1|`插件或适配器实现`|—|
 |[HybridNativeBackendV2](#hybridnativebackendv2)|旧后端 V2|`插件或适配器实现`|—|
 |[HybridNativeRule](#hybridnativerule)|原生规则回调|`插件或适配器实现`|—|
@@ -446,14 +448,14 @@ int se = s && s->version == 1 && s->size >= 40 && s->seLevel ? s->seLevel() : -1
 |topic|生产者、负载和时机|
 |---|---|
 |hybrid/state|宿主在其他插件进入 Ready、Failed 或 Blocked 时通知当时已 Ready 的订阅者。sender 为状态变化的插件 ID，data 指向 HybridState。不补发旧状态，首次查询用 registry。|
-|hook/PlayerInput.v1|hybrid14::inputTopic，点名 inputPoint。宿主以 HybridAPI 为 sender，在更新后发出 24 字节 hybrid14::PlayerInput。tick 是时间标记，trigger 和 held 是本地触发与保持掩码，不能直接当作 XInput 按钮枚举。|
+|hook/PlayerInput.v1|hybrid14::inputTopic，点名 inputPoint。旧订阅以 HybridAPI 为 sender，HybridHostIdentity 订阅以 MusubiAPI 为 sender，在更新后发出 24 字节 hybrid14::PlayerInput。tick 是时间标记，trigger 和 held 是本地触发与保持掩码，不能直接当作 XInput 按钮枚举。|
 |hook/PickupDecision.v1|hybrid14::pickupTopic，点名 pickupPoint。由拾取模块发送 24 字节 hybrid14::PickupDecision。仅在 flags 中对应 Kind=1、Item=2、Rarity=4 位有效时使用 kind、item、rarity。观察决策不代表实际入包，不能否决。|
 
 ### 读懂返回值和结构
 
 - HybridState 的 Missing 表示未登记，Waiting 等待条件，Starting 正在执行 start，Accepted 已接手，Ready 已完成，Failed 初始化失败，Blocked 未能满足依赖。Ready 不保证某项游戏操作成功。状态通知和依赖推进可能重入。
 - HybridRosterResult、HybridLookupResult 和 HybridInventoryResult 中，Ready 或 Ok 表示对应操作成功，NotReady 表示尚未准备，Updating 表示快照不稳定，NotFound 表示找不到该 ID。BufferTooSmall 或 TooSmall 需要扩容。InvalidArgument 或 Invalid 先查参数和 token，InvalidData 不应继续消费。Unsupported 需降级，Conflict 不得强占。不同枚举仅含适用子集。
-- HybridHookState 中 Original 表示采样符合预期，External 表示检测到外部路径；Unknown、Unreadable 和 Unsupported 都不代表空闲。当前目录含 TextLookup、GuardianLookup、AnimationStep、ItemUseRate、ItemLookup、ItemUseRequest、InventoryQuantity、InventoryClear、MotionSelector、PlayerInput.v1、ItemUseAnswer、CommonWindowTick。用 count 和 at 枚举，不固定索引。
+- HybridHookState 中 Original 表示采样符合预期，External 表示检测到外部路径；Unknown、Unreadable 和 Unsupported 都不代表空闲。当前目录含 TextLookup、GuardianLookup、AnimationStep、ItemUseRate、ItemLookup、ItemUseRequest、InventoryQuantity、InventoryClear、MotionSelector、PlayerInput.v1、ItemUseAnswer、CommonWindowTick、ResourceDestroy。用 count 和 at 枚举，不固定索引。
 - HybridInventoryEvent.before 是旧槽，after 在过滤阶段为候选值，在 Changed 为重新读取的值。HybridInventoryTotal.delta 是 after 减 before，tick 为采样时刻。快照缺口或背包切换可能引起重新建基线，不能据总量推断单次消耗。
 - HybridItemUse.actor、HybridMotionRequest.actor 和 motion 是不透明身份。slot 表示槽号，quantity 表示数量，actionId 可能未知。请求被转发与游戏接受是两层结果。HybridUseAfter 的 forwarded 记录前者，result 是该次返回值。
 - HybridUseTrace.phase 为 Begin、End 或 Rate。path 是 None、Original、Legacy 或 Provider。inputRate 可能已修改。Begin/End 且 size 至少 88 才可按 HybridRequestTrace 读取尾部；state.valid 的位 1 表示 item、slot、ready 可读，位 2 表示 action 可读。不要将请求 ID 当成动作完成证明。
@@ -506,3 +508,51 @@ auto handle=keys?keys->add(host->token,&def):0;
 - take 仅限注册者，手柄索引为 0–3。每个动作每个手柄暂存一次事件，最长 500 毫秒。捕获输入、断开、场景变化会取消待领取事件。
 - count 和 get 枚举就绪动作，索引从 0 开始。先填 info.size。设置界面使用自己的有效 token 调用 set，允许跨插件调整已注册动作。Physical 传非零掩码，Default 和 Disabled 传 0。成功后按插件和动作 ID 保存到游戏根目录 MusubiHotkeys.ini 的 Gamepad 节。恢复默认删除对应项。
 - 完全相同的组合返回 Conflict，写入失败返回 Storage，均保留旧设置。映射变更引起冲突时双方暂停，info.conflict 给出另一方句柄。服务不识别原版拍照、旧插件私有监听或组合的子集冲突。
+
+<a id="hybridresourcedestroy"></a>
+## HybridResourceDestroy · 资源销毁通知
+
+2.3.0 起用 `HybridGetResourceDestroy(host->services)` 取得可选的 v1 服务。需要 ABI 1、服务表至少 208 字节和完整的 32 字节子表。旧版没有这个字段。见[类型和回调](TYPES.md#hybridresourcedestroy)。
+
+|函数|最小字节数|说明|
+|---|---|---|
+|available()|16|返回 1 表示此刻入口原始且无其他登记，或由该服务持有。不会安装或预留。|
+|subscribe(token, order, before, after, context)|24|Starting、Accepted、Ready 可登记。每插件一组，最多 32 组。成功返回 1，即时生效。初始化上下文后、发布资源前登记。before 必填，after 可空。|
+|unsubscribe(token)|32|先撤回插件发布的数据，再取消。停止接收新调用，返回 1 后才可释放上下文。有效订阅返回 0 表示仍在回调中，稍后在回调外重试。无效 token 或不存在的订阅也返回 0。|
+
+- 首次订阅校验 Steam 1.28.08 的 0x8BDC40。遇到未知或外部 Hook 时拒绝，禁止再走私有安装路径。最后一个订阅退出后保留宿主入口到进程结束。插件变为 Failed 时不会自动取消，防止已发布数据失去清理机会。回调代码与上下文必须保持有效。
+- 在销毁线程同步调用 before(context, resource, flags)，按 order 从小到大执行，同值不保证次序。resource 仅在 before 内借用，flags 为完整 32 位。返回值只传给本次配对的 after(context, state)。每次调用独立记录状态，支持嵌套和并发。回调应自行过滤无关资源，不得保留或释放对象、调用原函数或抛异常。
+- 宿主原样转发一次原函数，按逆序调用已完成 before 的 after。此时对象可能已释放。回调期间不持有订阅锁。不要在回调里等待本次订阅退出。
+- 该入口覆盖多种文件资源。操作同一数据表的插件要自行协调发布顺序和所有权，后发布者应先撤销。共享入口不会合并物品表。
+
+<a id="hybridhostidentity"></a>
+## HybridHostIdentity · 宿主身份兼容
+
+2.4.0 起用 `HybridGetHostIdentity(host->services)` 获取可选 v1 服务。要求 ABI 1、服务表至少 216 字节、完整的 24 字节子表及两个函数指针。旧宿主返回空指针。见[类型和回调](TYPES.md#hybridhostidentity)。
+
+|函数|最小字节数|行为|
+|---|---|---|
+|subscribePlayerInput(token, fn, context)|16|订阅保留的 hook/PlayerInput.v1 主题。sender 为 MusubiAPI，事件时序和 24 字节载荷不变。旧 subscribe 仍给出 HybridAPI。两种方式共享去重，同一 token、fn 和 context 的重复登记返回 0，首次登记决定名称。|
+|hostHookSnapshot(point, out)|24|调用方设置 out->size。仅当本次采样的跳转落在宿主映像且登记对象确属宿主时返回 1，返回副本中 ownerId 和 claimedBy 均为 MusubiAPI。失败返回 0，不能使用输出或改用名称猜测。普通 hooks->snapshot 和状态 JSON 保留原始登记名。|
+
+输入订阅只选一种方式。仅在服务缺失时走旧接口，已提供的服务返回失败时直接处理失败。
+
+```cpp
+auto s = host->services;
+auto identity = HybridGetHostIdentity(s);
+if (identity) return identity->subscribePlayerInput(host->token, onInput, nullptr);
+return s->subscribe && s->subscribe(host->token, hybrid14::inputTopic, onInput, nullptr);
+```
+
+`MusubiIsHostName` 仅精确识别 HybridAPI 和 MusubiAPI。只在已核实来源的宿主字段中使用。接收输入时检查保留主题、指针和载荷大小。校验 Hook 时仍需核对入口 RVA、状态、模块和 ownerId。插件 ID、依赖关系和接口提供方均按原名匹配，不能用名字判断普通插件是否可信。
+
+## 启动和入口诊断
+
+2.2.1 扩充 MusubiStatus.json，保留 schema 1 和 ABI 1 的公开快照布局。时间戳均为自宿主启动以来的毫秒数。
+
+- mods[].startupDurationMs 仍等于 acceptedMs 减 startMs。未进入 Accepted 时为 null。
+- failedMs 记录进入 Failed 的时刻。totalStartupMs 从 Starting 计到 Ready 或 Failed，包含异步等待。尚未结束、未进入 Starting 或被阻止时为 null。0 表示在同一计时刻度内完成。
+- hooks[].ownerId 是观测归属，claimedBy 是同名入口的逻辑登记者。仅在确认跳转落入宿主自身映像且登记对象属于宿主时，MusubiAPI 和 HybridAPI 才视作同一宿主。claimMismatch 在双方可识别且归属不同时为 true，同一方为 false，缺任一方为 null。保留原名以兼容已有插件。
+- ResourceDestroy 只读检查 Steam 1.28.08 的 nioh2.exe + 0x8BDC40 入口前 16 字节。查询本身不安装 Hook。2.3.0 起首次订阅共享服务时由宿主登记并安装。未按此名登记的插件可能留下空的 claimedBy。
+- targetModule 和 gameRva 表示目标，module 和 moduleRva 表示可解析的跳转目标。JSON 的 RVA 用十进制。observationReason 在原始入口时为 null，其余取值为 external-entry（跳到已识别模块且归属已知）、unresolved-owner（已知模块但归属未知）、unknown-entry（无法解析）、unreadable（读取失败）、unsupported-build（无法确认游戏版本）。
+- 入口采样反映当前状态，不能还原插件校验失败瞬间的归属。失败原因仍需核对插件的 lastError 和日志。仅凭 external 或登记缺失无法判定冲突。

@@ -13,7 +13,7 @@ Musubi 的维护者为 SandManRe。官方发行版由维护者在指定的项目
 | 层次 | 当前基线 | 何时更新 |
 | --- | --- | --- |
 | Loader（dinput8.dll） | 2.1.0 | 代理、发现、注册或加载行为改变 |
-| API 与配套清理程序 | 2.2.0 | 公共服务实现、能力或缺陷修复变化 |
+| API 与配套清理程序 | 2.4.0 | 公共服务实现、能力或缺陷修复变化 |
 | 插件 ABI | 1 | 只有不兼容的二进制合同才引入新 ABI |
 | 集成基线 | Alpha 15.9.1 | 记录一组共同验证的组件及游戏版本 |
 
@@ -22,6 +22,24 @@ Musubi 的维护者为 SandManRe。官方发行版由维护者在指定的项目
 从 2.1.0 起，dinput8.dll 独立使用主版本.次版本.修订号，三个字段均为数字。Musubi 整合包的 Alpha、Beta 标识不计入 DLL 版本。修改 `loader/Version.h` 后，同步更新本表和 README。
 
 Loader 2.1.0 支持 nioh2Manager 同名目录挂载。API 2.2.0 的散文件路径仅支持 mods 下的普通一级目录。
+
+## API 2.4.0 升级说明
+
+- 退出游戏后一起替换 MusubiAPI.dll 和 MusubiArchiveCleanup.exe。回退时成对还原。Loader 仍为 2.1.0，ABI 仍为 1，原有插件和配置可保留。
+- 新增可选的 [HybridHostIdentity](docs/API.md#hybridhostidentity)。旧订阅和原始快照仍使用 HybridAPI，新接口提供 MusubiAPI 名称。已有插件不必修改。宿主没有全局重命名插件 ID。
+- 资源销毁共享接口及其偏移保持不变。升级不需要更换已有 2.3.0 旅行加速、魂核适配版。
+
+## API 2.3.0 升级说明
+
+- 退出游戏后成对更新 MusubiAPI.dll 和 MusubiArchiveCleanup.exe。Loader 仍为 2.1.0，ABI 仍为 1。回退时还原同一版本的两个文件。
+- 新增 [HybridResourceDestroy](docs/API.md#hybridresourcedestroy)。所有使用该入口的插件都需切换至订阅路径。旧插件仍能自行安装 Hook，可能导致共享订阅失败。遇到占用时查 MusubiStatus.json 的 ResourceDestroy 和插件日志。
+- 只共享销毁通知。自定义物品的注册、扩表、索引和撤销仍由各插件负责。
+
+## API 2.2.1 升级说明
+
+- 退出游戏后成对更新 MusubiAPI.dll 和 MusubiArchiveCleanup.exe。Loader 仍为 2.1.0，ABI 仍为 1。回退时一起还原两份文件。
+- 修正宿主自身 Hook 的 claimMismatch 误报，保留旧插件读取的登记名和事件发送者。
+- MusubiStatus.json 新增 failedMs 和 totalStartupMs。入口列表末尾增加 ResourceDestroy 只读观测，未安装销毁 Hook，也未解决插件间的入口竞争。见[诊断说明](docs/API.md#启动和入口诊断)。
 
 ## API 2.2.0 升级说明
 

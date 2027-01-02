@@ -117,3 +117,8 @@ HybridArchives,releaseEffect,72,"uint32_t (*releaseEffect)(void*,uint64_t lease)
 HybridArchives,parseEffect,80,"uintptr_t (*parseEffect)(void*,uint64_t lease)",Effects.inc
 HybridArchives,registerEffect,88,"HybridNativeKeyState (*registerEffect)(void*,const char* pack,const char* event,HybridEffectIds*)",EffectEvents.inc
 HybridArchives,resolveEffect,96,"uint32_t (*resolveEffect)(void*,uint32_t packKey)",EffectEvents.inc
+HybridResourceDestroy,available,16,uint32_t (*available)(),ResourceDestroy.inc
+HybridResourceDestroy,subscribe,24,"uint32_t (*subscribe)(void* token,int32_t order,HybridDestroyBefore before,HybridDestroyAfter after,void* context)",ResourceDestroy.inc
+HybridResourceDestroy,unsubscribe,32,uint32_t (*unsubscribe)(void* token),ResourceDestroy.inc
+HybridHostIdentity,subscribePlayerInput,16,"uint32_t (*subscribePlayerInput)(void* token,HybridListener fn,void* context)",Services.inc
+HybridHostIdentity,hostHookSnapshot,24,"uint32_t (*hostHookSnapshot)(const char* point,HybridHookSnapshot* out)",HookQuery.inc

@@ -4,6 +4,7 @@
 #pragma once
 #include <stdint.h>
 #include <stddef.h>
+#include <string.h>
 #define HYBRID_ABI 1u
 enum HybridState : uint32_t { Missing, Waiting, Starting, Accepted, Ready, Failed, Blocked };
 using HybridLog = void (*)(const char*, const char*);
@@ -439,6 +440,27 @@ struct HybridShortcuts {
     uint32_t (*take)(void* token,uint32_t handle,uint32_t controller,uint64_t scope);
 };
 static_assert(sizeof(HybridShortcuts)==48 && sizeof(HybridShortcut)==56 && sizeof(HybridShortcutInfo)==212);
+// Synchronous borrowed resource. Return per-invocation state for after, never retain the resource.
+using HybridDestroyBefore=uintptr_t (*)(void* context,uintptr_t resource,uint32_t flags);
+using HybridDestroyAfter=void (*)(void* context,uintptr_t state);
+struct HybridResourceDestroy {
+    uint32_t size,version;
+    uint32_t (*available)(); // advisory, subscribe rechecks ownership
+    uint32_t (*subscribe)(void* token,int32_t order,HybridDestroyBefore before,HybridDestroyAfter after,void* context);
+    uint32_t (*unsubscribe)(void* token); // disarm, retry until 1 before freeing context
+};
+static_assert(sizeof(HybridResourceDestroy)==32);
+// Optional 2.4.0 view. Legacy subscriptions and snapshots keep their original spelling.
+struct HybridHostIdentity {
+    uint32_t size,version;
+    uint32_t (*subscribePlayerInput)(void* token,HybridListener fn,void* context);
+    uint32_t (*hostHookSnapshot)(const char* point,HybridHookSnapshot* out);
+};
+static_assert(sizeof(HybridHostIdentity)==24);
+// Only for host-owned fields after checking their origin. Never alias arbitrary plugin ids.
+inline bool MusubiIsHostName(const char* id) noexcept {
+    return id && (!strcmp(id,"MusubiAPI") || !strcmp(id,"HybridAPI"));
+}
 struct HybridServices {
     uint32_t size, version;
     uint32_t (*subscribe)(void* token,const char* topic,HybridListener fn,void* context);
@@ -465,6 +487,8 @@ struct HybridServices {
     const HybridItemDefinitions* itemDefinitions; // 1.15.9, size >= 184
     const HybridGamepad* gamepad; // 1.18.0, size >= 192
     const HybridShortcuts* shortcuts; // 1.19.0, size >= 200
+    const HybridResourceDestroy* resourceDestroy; // 2.3.0, size >= 208
+    const HybridHostIdentity* hostIdentity; // 2.4.0, size >= 216
 };
 // Check the advertised prefix before accessing optional service pointers.
 inline const HybridShortcuts* HybridGetShortcuts(const HybridServices* s) noexcept {
@@ -472,6 +496,16 @@ inline const HybridShortcuts* HybridGetShortcuts(const HybridServices* s) noexce
     auto k=s->shortcuts;
     return k && k->size>=sizeof(HybridShortcuts) && k->version==1 &&
         k->add && k->count && k->get && k->set && k->take ? k : nullptr;
+}
+inline const HybridResourceDestroy* HybridGetResourceDestroy(const HybridServices* s) noexcept {
+    if(!s || s->size<offsetof(HybridServices,resourceDestroy)+sizeof(s->resourceDestroy) || s->version!=1)return nullptr;
+    auto d=s->resourceDestroy;
+    return d && d->size>=sizeof(*d) && d->version==1 && d->available && d->subscribe && d->unsubscribe?d:nullptr;
+}
+inline const HybridHostIdentity* HybridGetHostIdentity(const HybridServices* s) noexcept {
+    if(!s || s->size<offsetof(HybridServices,hostIdentity)+sizeof(s->hostIdentity) || s->version!=1)return nullptr;
+    auto h=s->hostIdentity;
+    return h && h->version==1 && h->size>=sizeof(*h) && h->subscribePlayerInput && h->hostHookSnapshot?h:nullptr;
 }
 struct HybridHost {
     uint32_t size, abi;
@@ -492,7 +526,7 @@ using HybridQuery = const HybridPlugin* (*)();
 using HybridBoot = uint32_t (*)(uint32_t, HybridLog);
 using HybridRegister = uint32_t (*)(HybridQuery);
 using HybridRun = void (*)();
-static_assert(sizeof(HybridHost)==56 && offsetof(HybridServices,playerInput)==160 && offsetof(HybridServices,groundContact)==168 && offsetof(HybridServices,itemDefinitions)==176 && offsetof(HybridServices,gamepad)==184 && offsetof(HybridServices,shortcuts)==192 && sizeof(HybridServices)==200 && sizeof(HybridTasks)==56 && sizeof(HybridTaskContext)==32 && sizeof(HybridGameSettings)==48 && sizeof(HybridLifecycle)==32 && sizeof(HybridModInfo)==32 && sizeof(HybridRegistry)==40 && sizeof(HybridPlugin)==32);
+static_assert(sizeof(HybridHost)==56 && offsetof(HybridServices,playerInput)==160 && offsetof(HybridServices,groundContact)==168 && offsetof(HybridServices,itemDefinitions)==176 && offsetof(HybridServices,gamepad)==184 && offsetof(HybridServices,shortcuts)==192 && offsetof(HybridServices,resourceDestroy)==200 && offsetof(HybridServices,hostIdentity)==208 && sizeof(HybridServices)==216 && sizeof(HybridTasks)==56 && sizeof(HybridTaskContext)==32 && sizeof(HybridGameSettings)==48 && sizeof(HybridLifecycle)==32 && sizeof(HybridModInfo)==32 && sizeof(HybridRegistry)==40 && sizeof(HybridPlugin)==32);
 
 
 static_assert(sizeof(HybridPaths)==64 && sizeof(HybridDiagnostics)==64 && sizeof(HybridDiagnosticSnapshot)==1096);

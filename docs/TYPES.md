@@ -42,6 +42,8 @@
 [HybridItemDefinitions](#hybriditemdefinitions) ·
 [HybridGamepad](#hybridgamepad) ·
 [HybridShortcuts](#hybridshortcuts) ·
+[HybridResourceDestroy](#hybridresourcedestroy) ·
+[HybridHostIdentity](#hybridhostidentity) ·
 [HybridServices](#hybridservices) ·
 [HybridHost](#hybridhost) ·
 [HybridPlugin](#hybridplugin) ·
@@ -763,6 +765,43 @@ struct HybridShortcuts {
 static_assert(sizeof(HybridShortcuts)==48 && sizeof(HybridShortcut)==56 && sizeof(HybridShortcutInfo)==212);
 ```
 
+<a id="hybridresourcedestroy"></a>
+### HybridResourceDestroy
+
+[原始头文件](../sdk/Hybrid.h) · [逐项说明](API.md#hybridresourcedestroy)
+
+```cpp
+// Synchronous borrowed resource. Return per-invocation state for after, never retain the resource.
+using HybridDestroyBefore=uintptr_t (*)(void* context,uintptr_t resource,uint32_t flags);
+using HybridDestroyAfter=void (*)(void* context,uintptr_t state);
+struct HybridResourceDestroy {
+    uint32_t size,version;
+    uint32_t (*available)(); // advisory, subscribe rechecks ownership
+    uint32_t (*subscribe)(void* token,int32_t order,HybridDestroyBefore before,HybridDestroyAfter after,void* context);
+    uint32_t (*unsubscribe)(void* token); // disarm, retry until 1 before freeing context
+};
+static_assert(sizeof(HybridResourceDestroy)==32);
+```
+
+<a id="hybridhostidentity"></a>
+### HybridHostIdentity
+
+[原始头文件](../sdk/Hybrid.h) · [逐项说明](API.md#hybridhostidentity)
+
+```cpp
+// Optional 2.4.0 view. Legacy subscriptions and snapshots keep their original spelling.
+struct HybridHostIdentity {
+    uint32_t size,version;
+    uint32_t (*subscribePlayerInput)(void* token,HybridListener fn,void* context);
+    uint32_t (*hostHookSnapshot)(const char* point,HybridHookSnapshot* out);
+};
+static_assert(sizeof(HybridHostIdentity)==24);
+// Only for host-owned fields after checking their origin. Never alias arbitrary plugin ids.
+inline bool MusubiIsHostName(const char* id) noexcept {
+    return id && (!strcmp(id,"MusubiAPI") || !strcmp(id,"HybridAPI"));
+}
+```
+
 <a id="hybridservices"></a>
 ### HybridServices
 
@@ -795,6 +834,8 @@ struct HybridServices {
     const HybridItemDefinitions* itemDefinitions; // 1.15.9, size >= 184
     const HybridGamepad* gamepad; // 1.18.0, size >= 192
     const HybridShortcuts* shortcuts; // 1.19.0, size >= 200
+    const HybridResourceDestroy* resourceDestroy; // 2.3.0, size >= 208
+    const HybridHostIdentity* hostIdentity; // 2.4.0, size >= 216
 };
 ```
 

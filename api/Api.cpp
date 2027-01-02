@@ -9,6 +9,7 @@
 #include "Extension.h"
 #include "HybridEventsV1.hpp"
 #include <windows.h>
+extern "C" IMAGE_DOS_HEADER __ImageBase;
 #include <intrin.h>
 #include <MinHook.h>
 #include "Bridge.h"
@@ -125,7 +126,7 @@ namespace {
 struct TaskOutcome { HybridTaskHandle handle{}; HybridTaskState state{}; };
 struct Entry {
     std::wstring directory,manifest,entryFile;
-    uint64_t startMs=UINT64_MAX,acceptedMs=UINT64_MAX,readyMs=UINT64_MAX,errorMs=UINT64_MAX;
+    uint64_t startMs=UINT64_MAX,acceptedMs=UINT64_MAX,readyMs=UINT64_MAX,failedMs=UINT64_MAX,errorMs=UINT64_MAX;
     uint32_t activeTasks{},errorCode{};
     char status[512]{},lastError[512]{};
     std::array<TaskOutcome,256> taskHistory{};
@@ -169,6 +170,7 @@ void change(Entry& e, HybridState s) {
     if (s==Starting) e.startMs=now;
     if (s==Accepted) e.acceptedMs=now;
     if (s==Ready) e.readyMs=now;
+    if (s==Failed) e.failedMs=now;
     dirtySnapshot();
     if (s==Accepted || s==Failed || s==Blocked) updateTasks(e);
     logger(labels[s], e.id);

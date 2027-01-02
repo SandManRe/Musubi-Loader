@@ -77,6 +77,7 @@ const HybridDiagnostics table{sizeof(HybridDiagnostics),1,
 
 struct Row {
     Snapshot data{};
+    uint64_t failedMs=UINT64_MAX;
     std::vector<std::string> required,after;
 };
 std::vector<Row> capture() {
@@ -85,6 +86,7 @@ std::vector<Row> capture() {
     for (auto& [_,e]:entries) {
         auto& r=rows.emplace_back();
         copy(e,r.data);
+        r.failedMs=e.failedMs;
         if (e.state==Waiting || e.state==Blocked) {
             for (auto& name:e.deps) if (lookup(name.c_str())!=Ready) r.required.push_back(name);
             if (e.timer) for (auto& [name,condition]:e.meta.after) r.after.push_back(name);
@@ -131,7 +133,16 @@ void appendHooks(std::string& s,const hookQuery::Batch& batch,const Claims& clai
         s+=R"(,"ownerId":)";if(*h.ownerId) quote(s,h.ownerId);else s+="null";
         s+=R"(,"claimedBy":)";if(*h.claimedBy) quote(s,h.claimedBy);else s+="null";
         s+=R"(,"claimMismatch":)";
-        s+=*h.claimedBy && *h.ownerId?(strcmp(h.ownerId,h.claimedBy)?"true":"false"):"null";
+        s+=h.mismatch();
+        s+=R"(,"targetModule":"nioh2.exe","observationReason":)";
+        using State=hookQuery::State;
+        switch(h.state){
+            case State::Original: s+="null";break;
+            case State::External: quote(s,*h.ownerId?"external-entry":"unresolved-owner");break;
+            case State::Unsupported: quote(s,"unsupported-build");break;
+            case State::Unreadable: quote(s,"unreadable");break;
+            default: quote(s,"unknown-entry");break;
+        }
         s+='}';
     }
     s+=R"(],"hookClaims":[)";
@@ -205,6 +216,9 @@ std::string json(const std::vector<Row>& rows,uint64_t seq,uint64_t elapsed,cons
         s+=R"(,"earlyOrder":)"+std::to_string(d.earlyOrder);
         s+=R"(,"startMs":)"+timeValue(d.startMs)+R"(,"acceptedMs":)"+timeValue(d.acceptedMs);
         s+=R"(,"readyMs":)"+timeValue(d.readyMs);
+        s+=R"(,"failedMs":)"+timeValue(r.failedMs);
+        const auto end=d.state==Ready?d.readyMs:d.state==Failed?r.failedMs:UINT64_MAX;
+        s+=R"(,"totalStartupMs":)"+timeValue(end!=UINT64_MAX && end>=d.startMs?end-d.startMs:UINT64_MAX);
         s+=R"(,"startupDurationMs":)"+timeValue(d.startMs!=UINT64_MAX && d.acceptedMs!=UINT64_MAX ?
             d.acceptedMs-d.startMs:UINT64_MAX);
         s+=R"(,"activeTasks":)"+std::to_string(d.activeTasks);

@@ -10,7 +10,7 @@ if(![Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes("$bin/MusubiAPI.dll
     throw 'API and cleanup digest mismatch'
 }
 "PASS API and cleanup pair $apiVersion"
-foreach($test in 'NativeTest','ReadOnlyTest','WatchTest','WatchTimerTest','WindowTest'){
+foreach($test in 'NativeTest','ReadOnlyTest','WatchTest','WatchTimerTest','DiagnosticsTest','ResourceTest','WindowTest'){
     & "$bin/$test.exe"
     if($LASTEXITCODE -ne 0){throw "$test failed ($LASTEXITCODE)"}
 }
@@ -40,7 +40,16 @@ foreach($mode in 'normal','both','missing','old','noapi'){
             Copy-Item "$bin/MusubiAPI.dll" $lab
             ./Smoke.exe
             if($LASTEXITCODE){throw "Smoke failed ($LASTEXITCODE)"}
-            $mods=(Get-Content MusubiStatus.json -Raw|ConvertFrom-Json).mods
+            $status=Get-Content MusubiStatus.json -Raw|ConvertFrom-Json
+            $mods=$status.mods
+            $resource=@($status.hooks|Where-Object point -eq ResourceDestroy)
+            if($resource.Count -ne 1 -or $resource[0].gameRva -ne 0x8bdc40 -or
+                $resource[0].observationReason -ne 'unsupported-build'){throw 'Unexpected offline hook snapshot'}
+            foreach($mod in $mods){
+                if($mod.state -eq 'ready' -and ($mod.totalStartupMs -ne ($mod.readyMs-$mod.startMs) -or
+                    $mod.startupDurationMs -ne ($mod.acceptedMs-$mod.startMs))){throw 'Bad ready duration'}
+                if($mod.state -eq 'blocked' -and $null -ne $mod.totalStartupMs){throw 'Bad blocked duration'}
+            }
             $log=Get-Content MusubiLoader.log -Raw
             if($mode -ne 'missing' -and (($mods|Where-Object id -eq Hello).state -ne 'ready' -or
                 $log -notmatch 'Hello Registry found Hello')){throw 'Hello registration failed'}

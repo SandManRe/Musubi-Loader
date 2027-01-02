@@ -1,6 +1,6 @@
 # HybridArchives 接入指南
 
-适用 MusubiAPI 2.2.0，Windows x64，ABI 1。此页描述当前接口。NativeAdd 已在模型、贴图和单事件特效包上实测。能力以服务表长度和函数指针为准。见 [离线工具](TOOLS.md)。
+适用 MusubiAPI 2.4.0，Windows x64，ABI 1。此页描述当前接口。NativeAdd 已在模型、贴图和单事件特效包上实测。能力以服务表长度和函数指针为准。见 [离线工具](TOOLS.md)。
 
 新模型或外部贴图可直接使用[散文件](LOOSE.md)。本页的 NativeAdd 示例沿用归档方式。
 

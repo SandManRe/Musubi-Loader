@@ -9,6 +9,7 @@ struct Listener {
     Entry* owner;
     HybridListener fn;
     void* context;
+    bool modernInput{};
 };
 std::map<std::string,std::vector<Listener>> listeners;
 std::map<std::tuple<std::string,std::string,uint32_t>,const void*> interfaces;
@@ -21,7 +22,7 @@ Entry* live(void* token) {
 }
 bool valid(const char* s) { return s && *s; }
 bool hookTopic(const char* topic) { return !strncmp(topic,"hook/",5); }
-uint32_t subscribe(void* token,const char* topic,HybridListener fn,void* context) {
+uint32_t addListener(void* token,const char* topic,HybridListener fn,void* context,bool modernInput) {
     if (!valid(topic) || !fn) return 0;
     std::lock_guard lock(gate);
     auto e=live(token);
@@ -29,9 +30,15 @@ uint32_t subscribe(void* token,const char* topic,HybridListener fn,void* context
     auto& group=listeners[topic];
     for (auto& l:group)
         if (l.owner==e && l.fn==fn && l.context==context) return 0;
-    group.push_back({e,fn,context});
+    group.push_back({e,fn,context,modernInput});
     return 1;
 }
+uint32_t subscribe(void* token,const char* topic,HybridListener fn,void* context) {
+    return addListener(token,topic,fn,context,false);
+}
+uint32_t subscribePlayerInput(void* token,HybridListener fn,void* context) try {
+    return addListener(token,hybrid14::inputTopic,fn,context,true);
+}catch(...){return 0;}
 uint32_t provide(void* token,const char* name,uint32_t version,const void* table) {
     if (!valid(name) || !version || !table) return 0;
     std::lock_guard lock(gate);
@@ -101,6 +108,10 @@ uint32_t dispatchHook(void* token,const char* point,const void* data,uint32_t by
 #include "Motion.inc"
 #include "WindowTick.inc"
 #include "NativeRoutes.inc"
+#include "ResourceDestroy.inc"
+bool hookQuery::hostClaim(const Entry* e){
+    return e==&nativeRoutes::owner || e==&motion::owner || e==&windowTick::owner || e==&resourceDestroy::owner;
+}
 #include "PlayerInput.inc"
 #include "GroundContact.inc"
 #include "Diagnostics.inc"
@@ -108,7 +119,8 @@ uint32_t dispatchHook(void* token,const char* point,const void* data,uint32_t by
 #include "ItemDefinition.inc"
 #include "Shortcuts.inc"
 #include "Gamepad.inc"
-const HybridServices services{sizeof(HybridServices),1,subscribe,publish,provide,getInterface,claimHook,dispatchHook,&registry,&lifecycleService,&gameSettings,&taskService,&paths::table,&diagnostics::table,&roster::service,&hookQuery::service,&textRoute::service,&gameplay::service,&inventory::service,&nativeRoutes::service,&archives::service,&playerInput::service,&groundContact::service,&itemDefinition::service,&gamepad::service,&shortcuts::service};
+const HybridHostIdentity hostIdentity{sizeof(HybridHostIdentity),1,subscribePlayerInput,hookQuery::hostSnapshot};
+const HybridServices services{sizeof(HybridServices),1,subscribe,publish,provide,getInterface,claimHook,dispatchHook,&registry,&lifecycleService,&gameSettings,&taskService,&paths::table,&diagnostics::table,&roster::service,&hookQuery::service,&textRoute::service,&gameplay::service,&inventory::service,&nativeRoutes::service,&archives::service,&playerInput::service,&groundContact::service,&itemDefinition::service,&gamepad::service,&shortcuts::service,&resourceDestroy::service,&hostIdentity};
 
 // Snapshot only listeners that were ready when the transition happened.
 struct StateNotice { Listener target; const char* id; HybridState value; };
