@@ -1,4 +1,4 @@
-﻿Table,Member,MinBytes,Signature,Implementation
+Table,Member,MinBytes,Signature,Implementation
 HybridPlugin,start,32,uint32_t (*start)(const HybridHost*),Api.cpp
 HybridHost,complete,24,"void (*complete)(void*, uint32_t success)",Api.cpp
 HybridHost,state,32,HybridState (*state)(const char* id),Api.cpp
@@ -122,3 +122,6 @@ HybridResourceDestroy,subscribe,24,"uint32_t (*subscribe)(void* token,int32_t or
 HybridResourceDestroy,unsubscribe,32,uint32_t (*unsubscribe)(void* token),ResourceDestroy.inc
 HybridHostIdentity,subscribePlayerInput,16,"uint32_t (*subscribePlayerInput)(void* token,HybridListener fn,void* context)",Services.inc
 HybridHostIdentity,hostHookSnapshot,24,"uint32_t (*hostHookSnapshot)(const char* point,HybridHookSnapshot* out)",HookQuery.inc
+HybridMapUpdate,available,16,uint32_t (*available)(),MapUpdate.inc
+HybridMapUpdate,subscribe,24,"uint32_t (*subscribe)(void* token,int32_t order,HybridMapCallback before,HybridMapCallback after,void* context)",MapUpdate.inc
+HybridMapUpdate,unsubscribe,32,uint32_t (*unsubscribe)(void* token),MapUpdate.inc

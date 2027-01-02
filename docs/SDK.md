@@ -1,6 +1,6 @@
 # Musubi SDK 接入约定 · ABI 1
 
-适用于新建 Windows x64 原生插件。以下约定以 API 2.4.0 和公开 sdk/Hybrid.h 为准。旧插件的查询入口和保留字段保持兼容。
+适用于新建 Windows x64 原生插件。以下约定以 API 2.6.5 和公开 sdk/Hybrid.h 为准。旧插件的查询入口和保留字段保持兼容。
 
 ## 插件包
 

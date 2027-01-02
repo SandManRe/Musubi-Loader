@@ -461,6 +461,56 @@ static_assert(sizeof(HybridHostIdentity)==24);
 inline bool MusubiIsHostName(const char* id) noexcept {
     return id && (!strcmp(id,"MusubiAPI") || !strcmp(id,"HybridAPI"));
 }
+// 2.5.0. Map arguments are borrowed for this call only. Optional callbacks;
+// at least one is required. Before runs in ascending (order,id), after in reverse.
+// Ready owners only. No callbacks under host locks. Never invoke the original.
+using HybridMapCallback=void(*)(void* context,uintptr_t self,uintptr_t gameContext);
+struct HybridMapUpdate {
+    uint32_t size,version;
+    uint32_t (*available)();
+    uint32_t (*subscribe)(void* token,int32_t order,HybridMapCallback before,HybridMapCallback after,void* context);
+    // 0 while a frame is in flight. Keep callbacks and context alive and retry later.
+    uint32_t (*unsubscribe)(void* token);
+};
+static_assert(sizeof(HybridMapUpdate)==32);
+// 2.6.0 experimental. NativeAdd names belong to the caller. One batch per actor.
+struct HybridActorGroup {
+    uint32_t size,actor,mode,model,texture,camera;
+    const char *action,*motion,*timing;
+    // Native constructor slots 3,5,7,9..21. 0xffff denotes an absent dependency.
+    uint32_t auxiliary[16];
+};
+struct HybridActorGroups {
+    uint32_t size,version;
+    uint32_t (*registerGroups)(void* token,const HybridActorGroup*,uint32_t count);
+    uint32_t (*lookup)(void* token,uint32_t actor,uint32_t mode,uint32_t* group);
+};
+static_assert(sizeof(HybridActorGroup)==112 && sizeof(HybridActorGroups)==24);
+// Database v1. prepare receives a private clone, plus an optional read-only source row.
+// Offsets into the string tail are relocated by the host after prepare.
+enum class HybridTable:uint32_t { Actor, Skill, Species, Item };
+using HybridEditRow=uint32_t(*)(void*,HybridTable,uint32_t,void*,const void*,uint32_t);
+struct HybridRowRequest {
+    uint32_t size;
+    HybridTable table;
+    uint32_t source,key,auxiliary; // UINT32_MAX: no auxiliary source
+    HybridEditRow prepare;
+    void* context;
+};
+struct HybridDatabaseBatch {
+    uint32_t size,count;
+    const HybridRowRequest* rows;
+    uint32_t (*prepare)(void*);
+    void (*changed)(void*,uint32_t published);
+    void* context;
+};
+struct HybridDatabases {
+    uint32_t size,version;
+    uint32_t (*submit)(void*,const HybridDatabaseBatch*);
+    uint32_t (*published)(const char* owner);
+    uint32_t (*copyRow)(HybridTable,uint32_t key,void*,uint32_t bytes);
+};
+static_assert(sizeof(HybridDatabases)==32 && sizeof(HybridRowRequest)==40 && sizeof(HybridDatabaseBatch)==40);
 struct HybridServices {
     uint32_t size, version;
     uint32_t (*subscribe)(void* token,const char* topic,HybridListener fn,void* context);
@@ -489,8 +539,21 @@ struct HybridServices {
     const HybridShortcuts* shortcuts; // 1.19.0, size >= 200
     const HybridResourceDestroy* resourceDestroy; // 2.3.0, size >= 208
     const HybridHostIdentity* hostIdentity; // 2.4.0, size >= 216
+    const HybridMapUpdate* mapUpdate; // 2.5.0, size >= 224
+    const HybridActorGroups* actorGroups; // 2.6.0, size >= 232
+    const HybridDatabases* databases; // 2.6.1, size >= 240
 };
 // Check the advertised prefix before accessing optional service pointers.
+inline const HybridDatabases* HybridGetDatabases(const HybridServices* s) noexcept {
+    if(!s||s->version!=1||s->size<240)return nullptr;
+    auto d=s->databases;
+    return d&&d->size>=sizeof(*d)&&d->version==1&&d->submit&&d->published&&d->copyRow?d:nullptr;
+}
+inline const HybridActorGroups* HybridGetActorGroups(const HybridServices* s) noexcept {
+    if(!s||s->version!=1||s->size<232)return nullptr;
+    auto p=s->actorGroups;
+    return p&&p->size>=sizeof(*p)&&p->version==1&&p->registerGroups&&p->lookup?p:nullptr;
+}
 inline const HybridShortcuts* HybridGetShortcuts(const HybridServices* s) noexcept {
     if(!s || s->size<offsetof(HybridServices,shortcuts)+sizeof(s->shortcuts) || s->version!=1)return nullptr;
     auto k=s->shortcuts;
@@ -506,6 +569,11 @@ inline const HybridHostIdentity* HybridGetHostIdentity(const HybridServices* s) 
     if(!s || s->size<offsetof(HybridServices,hostIdentity)+sizeof(s->hostIdentity) || s->version!=1)return nullptr;
     auto h=s->hostIdentity;
     return h && h->version==1 && h->size>=sizeof(*h) && h->subscribePlayerInput && h->hostHookSnapshot?h:nullptr;
+}
+inline const HybridMapUpdate* HybridGetMapUpdate(const HybridServices* s) noexcept {
+    if(!s || s->size<offsetof(HybridServices,mapUpdate)+sizeof(s->mapUpdate) || s->version!=1)return nullptr;
+    auto m=s->mapUpdate;
+    return m && m->size>=sizeof(*m) && m->version==1 && m->available && m->subscribe && m->unsubscribe?m:nullptr;
 }
 struct HybridHost {
     uint32_t size, abi;
@@ -526,7 +594,7 @@ using HybridQuery = const HybridPlugin* (*)();
 using HybridBoot = uint32_t (*)(uint32_t, HybridLog);
 using HybridRegister = uint32_t (*)(HybridQuery);
 using HybridRun = void (*)();
-static_assert(sizeof(HybridHost)==56 && offsetof(HybridServices,playerInput)==160 && offsetof(HybridServices,groundContact)==168 && offsetof(HybridServices,itemDefinitions)==176 && offsetof(HybridServices,gamepad)==184 && offsetof(HybridServices,shortcuts)==192 && offsetof(HybridServices,resourceDestroy)==200 && offsetof(HybridServices,hostIdentity)==208 && sizeof(HybridServices)==216 && sizeof(HybridTasks)==56 && sizeof(HybridTaskContext)==32 && sizeof(HybridGameSettings)==48 && sizeof(HybridLifecycle)==32 && sizeof(HybridModInfo)==32 && sizeof(HybridRegistry)==40 && sizeof(HybridPlugin)==32);
+static_assert(sizeof(HybridHost)==56 && offsetof(HybridServices,playerInput)==160 && offsetof(HybridServices,groundContact)==168 && offsetof(HybridServices,itemDefinitions)==176 && offsetof(HybridServices,gamepad)==184 && offsetof(HybridServices,shortcuts)==192 && offsetof(HybridServices,resourceDestroy)==200 && offsetof(HybridServices,hostIdentity)==208 && offsetof(HybridServices,mapUpdate)==216 && offsetof(HybridServices,actorGroups)==224 && offsetof(HybridServices,databases)==232 && sizeof(HybridServices)==240 && sizeof(HybridTasks)==56 && sizeof(HybridTaskContext)==32 && sizeof(HybridGameSettings)==48 && sizeof(HybridLifecycle)==32 && sizeof(HybridModInfo)==32 && sizeof(HybridRegistry)==40 && sizeof(HybridPlugin)==32);
 
 
 static_assert(sizeof(HybridPaths)==64 && sizeof(HybridDiagnostics)==64 && sizeof(HybridDiagnosticSnapshot)==1096);

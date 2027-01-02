@@ -5,6 +5,8 @@
 
 #include "ArchiveLimits.h"
 #include <bit>
+#include <fstream>
+#include <charconv>
 #include <sstream>
 #include "Extension.h"
 #include "HybridEventsV1.hpp"
@@ -155,6 +157,8 @@ uint64_t bootTick{};
 void dirtySnapshot();
 void updateTasks(Entry& e);
 void queueState(const Entry& e);
+namespace actorGroups {void changed(Entry&);}
+namespace mapUpdate {void changed(Entry&);}
 namespace windowTick {void changed(Entry&);} namespace nativeRules {void changed(Entry&); } namespace motion {void changed(Entry&); }
 namespace inventory {void changed(Entry&); }
 namespace textRoute {void changed(Entry&); } namespace gameplay {void changed(Entry&); }
@@ -165,7 +169,7 @@ void change(Entry& e, HybridState s) {
         e.timer=nullptr;
     }
     e.state = s;
-    textRoute::changed(e); gameplay::changed(e); inventory::changed(e); motion::changed(e); nativeRules::changed(e);windowTick::changed(e);
+    textRoute::changed(e); gameplay::changed(e); inventory::changed(e); motion::changed(e); nativeRules::changed(e);windowTick::changed(e);mapUpdate::changed(e);actorGroups::changed(e);
     const auto now=GetTickCount64()-bootTick;
     if (s==Starting) e.startMs=now;
     if (s==Accepted) e.acceptedMs=now;
@@ -267,6 +271,7 @@ extern "C" __declspec(dllexport) uint32_t MusubiBootV1(uint32_t abi, HybridLog l
     logger = log;
     bootTick=GetTickCount64();
     paths::init();
+    dbHost::fallback::load(paths::root);
     diagnostics::init();
     log("api-version",(std::string(apiVersion)+" ABI 1").c_str());
     return 1;
@@ -316,6 +321,7 @@ extern "C" __declspec(dllexport) void MusubiRunV1() {
     auto image=settings::verifiedGame();
     groundContact::image.store(image);
     archives::arm(image);
+    dbHost::arm(image);
     if(image)nativeRoutes::activate();
 }
 

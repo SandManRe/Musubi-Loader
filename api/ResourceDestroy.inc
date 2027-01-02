@@ -84,11 +84,11 @@ bool attach(){
     return false;
 }
 uint32_t add(void* token,int32_t order,HybridDestroyBefore before,HybridDestroyAfter after,void* context,
-             bool (*check)(bool),bool (*install)())try{
+             bool (*check)(bool),bool (*install)(),Entry* internal=nullptr)try{
     if(!before)return 0;
     std::lock_guard serial(setup);
     std::unique_lock lock(gate);
-    auto e=live(token);
+    auto e=internal?internal:live(token);
     if(!e)return 0;
     if(!installed){
         if(hooks.contains(site.point)){
@@ -114,7 +114,7 @@ uint32_t add(void* token,int32_t order,HybridDestroyBefore before,HybridDestroyA
         return 0;
     }
     lock.lock();
-    if(live(token)!=e)return 0;
+    if(!internal&&live(token)!=e)return 0;
     std::lock_guard guard(subscriptions);
     Watch* freeSlot=nullptr;
     for(auto& w:slots){

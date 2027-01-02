@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.26)
+project(MapClient LANGUAGES CXX)
+add_executable(MapClientTest Test.cpp)
+target_compile_features(MapClientTest PRIVATE cxx_std_20)
+target_include_directories(MapClientTest PRIVATE ../../sdk)
+target_compile_options(MapClientTest PRIVATE /utf-8)

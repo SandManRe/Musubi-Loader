@@ -109,18 +109,23 @@ uint32_t dispatchHook(void* token,const char* point,const void* data,uint32_t by
 #include "WindowTick.inc"
 #include "NativeRoutes.inc"
 #include "ResourceDestroy.inc"
+#include "MapUpdate.inc"
+namespace actorGroups {extern Entry owner;}
+namespace dbHost {extern Entry owner;}
 bool hookQuery::hostClaim(const Entry* e){
-    return e==&nativeRoutes::owner || e==&motion::owner || e==&windowTick::owner || e==&resourceDestroy::owner;
+    return e==&nativeRoutes::owner || e==&motion::owner || e==&windowTick::owner || e==&resourceDestroy::owner || e==&mapUpdate::owner || e==&actorGroups::owner || e==&dbHost::owner;
 }
 #include "PlayerInput.inc"
 #include "GroundContact.inc"
 #include "Diagnostics.inc"
 #include "Archives.inc"
+#include "ActorGroups.inc"
+#include "Databases.inc"
 #include "ItemDefinition.inc"
 #include "Shortcuts.inc"
 #include "Gamepad.inc"
 const HybridHostIdentity hostIdentity{sizeof(HybridHostIdentity),1,subscribePlayerInput,hookQuery::hostSnapshot};
-const HybridServices services{sizeof(HybridServices),1,subscribe,publish,provide,getInterface,claimHook,dispatchHook,&registry,&lifecycleService,&gameSettings,&taskService,&paths::table,&diagnostics::table,&roster::service,&hookQuery::service,&textRoute::service,&gameplay::service,&inventory::service,&nativeRoutes::service,&archives::service,&playerInput::service,&groundContact::service,&itemDefinition::service,&gamepad::service,&shortcuts::service,&resourceDestroy::service,&hostIdentity};
+const HybridServices services{sizeof(HybridServices),1,subscribe,publish,provide,getInterface,claimHook,dispatchHook,&registry,&lifecycleService,&gameSettings,&taskService,&paths::table,&diagnostics::table,&roster::service,&hookQuery::service,&textRoute::service,&gameplay::service,&inventory::service,&nativeRoutes::service,&archives::service,&playerInput::service,&groundContact::service,&itemDefinition::service,&gamepad::service,&shortcuts::service,&resourceDestroy::service,&hostIdentity,&mapUpdate::service,&actorGroups::service,&dbHost::service};
 
 // Snapshot only listeners that were ready when the transition happened.
 struct StateNotice { Listener target; const char* id; HybridState value; };

@@ -1,6 +1,6 @@
-# Musubi API 参考 · 2.4.0
+# Musubi API 参考 · 2.5.0
 
-适用 Windows x64 · MusubiAPI 2.4.0 · ABI 1 · [对应 SDK](../sdk/Hybrid.h)。游戏版本按玩家界面写 1.28.08，旧头文件中的 1.28.8.0 对应 EXE ProductVersion。游戏专用能力在其他镜像或离线宿主可能不可用。
+适用 Windows x64 · MusubiAPI 2.5.0 · ABI 1 · [对应 SDK](../sdk/Hybrid.h)。游戏版本按玩家界面写 1.28.08，旧头文件中的 1.28.8.0 对应 EXE ProductVersion。游戏专用能力在其他镜像或离线宿主可能不可用。
 
 [从 Hello 开始](TUTORIAL.md) · [声明及布局](TYPES.md) · [全部函数 CSV](API.csv) · [事件和宿主入口](#contracts)
 
@@ -50,6 +50,7 @@
 |[HybridGamepad](#hybridgamepad)|共享手柄输入|`services->gamepad`|192|
 |[HybridShortcuts](#hybridshortcuts)|手柄快捷键注册与改键|`services->shortcuts`|200|
 |[HybridResourceDestroy](#hybridresourcedestroy)|资源销毁通知|`services->resourceDestroy`|208|
+|[HybridMapUpdate](#hybridmapupdate)|大地图更新前后通知|`services->mapUpdate`|224|
 |[HybridHostIdentity](#hybridhostidentity)|宿主身份兼容|`services->hostIdentity`|216|
 |[HybridNativeBackend](#hybridnativebackend)|旧后端 V1|`插件或适配器实现`|—|
 |[HybridNativeBackendV2](#hybridnativebackendv2)|旧后端 V2|`插件或适配器实现`|—|
@@ -455,7 +456,7 @@ int se = s && s->version == 1 && s->size >= 40 && s->seLevel ? s->seLevel() : -1
 
 - HybridState 的 Missing 表示未登记，Waiting 等待条件，Starting 正在执行 start，Accepted 已接手，Ready 已完成，Failed 初始化失败，Blocked 未能满足依赖。Ready 不保证某项游戏操作成功。状态通知和依赖推进可能重入。
 - HybridRosterResult、HybridLookupResult 和 HybridInventoryResult 中，Ready 或 Ok 表示对应操作成功，NotReady 表示尚未准备，Updating 表示快照不稳定，NotFound 表示找不到该 ID。BufferTooSmall 或 TooSmall 需要扩容。InvalidArgument 或 Invalid 先查参数和 token，InvalidData 不应继续消费。Unsupported 需降级，Conflict 不得强占。不同枚举仅含适用子集。
-- HybridHookState 中 Original 表示采样符合预期，External 表示检测到外部路径；Unknown、Unreadable 和 Unsupported 都不代表空闲。当前目录含 TextLookup、GuardianLookup、AnimationStep、ItemUseRate、ItemLookup、ItemUseRequest、InventoryQuantity、InventoryClear、MotionSelector、PlayerInput.v1、ItemUseAnswer、CommonWindowTick、ResourceDestroy。用 count 和 at 枚举，不固定索引。
+- HybridHookState 中 Original 表示采样符合预期，External 表示检测到外部路径；Unknown、Unreadable 和 Unsupported 都不代表空闲。当前目录含 TextLookup、GuardianLookup、AnimationStep、ItemUseRate、ItemLookup、ItemUseRequest、InventoryQuantity、InventoryClear、MotionSelector、PlayerInput.v1、ItemUseAnswer、CommonWindowTick、ResourceDestroy、MapUpdate。用 count 和 at 枚举，不固定索引。
 - HybridInventoryEvent.before 是旧槽，after 在过滤阶段为候选值，在 Changed 为重新读取的值。HybridInventoryTotal.delta 是 after 减 before，tick 为采样时刻。快照缺口或背包切换可能引起重新建基线，不能据总量推断单次消耗。
 - HybridItemUse.actor、HybridMotionRequest.actor 和 motion 是不透明身份。slot 表示槽号，quantity 表示数量，actionId 可能未知。请求被转发与游戏接受是两层结果。HybridUseAfter 的 forwarded 记录前者，result 是该次返回值。
 - HybridUseTrace.phase 为 Begin、End 或 Rate。path 是 None、Original、Legacy 或 Provider。inputRate 可能已修改。Begin/End 且 size 至少 88 才可按 HybridRequestTrace 读取尾部；state.valid 的位 1 表示 item、slot、ready 可读，位 2 表示 action 可读。不要将请求 ID 当成动作完成证明。
@@ -556,3 +557,14 @@ return s->subscribe && s->subscribe(host->token, hybrid14::inputTopic, onInput, 
 - ResourceDestroy 只读检查 Steam 1.28.08 的 nioh2.exe + 0x8BDC40 入口前 16 字节。查询本身不安装 Hook。2.3.0 起首次订阅共享服务时由宿主登记并安装。未按此名登记的插件可能留下空的 claimedBy。
 - targetModule 和 gameRva 表示目标，module 和 moduleRva 表示可解析的跳转目标。JSON 的 RVA 用十进制。observationReason 在原始入口时为 null，其余取值为 external-entry（跳到已识别模块且归属已知）、unresolved-owner（已知模块但归属未知）、unknown-entry（无法解析）、unreadable（读取失败）、unsupported-build（无法确认游戏版本）。
 - 入口采样反映当前状态，不能还原插件校验失败瞬间的归属。失败原因仍需核对插件的 lastError 和日志。仅凭 external 或登记缺失无法判定冲突。
+
+<a id="hybridmapupdate"></a>
+## HybridMapUpdate · 大地图更新通知
+
+2.5.0 起用 HybridGetMapUpdate 获取可选 v1 服务。宿主表至少 224 字节。[类型定义](TYPES.md#hybridmapupdate) · [接入与联测](MAPUPDATE.md)
+
+|成员|长度|说明|
+|---|---|---|
+|available|16|当前可用返回 1，不安装、不保留名额|
+|subscribe|24|传 token、顺序、前后回调和上下文。至少一个回调有效，成功返回 1。只分发给 Ready 插件|
+|unsubscribe|32|传 token，退订完成返回 1。在途调用结束前保留上下文，稍后重试|

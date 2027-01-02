@@ -78,11 +78,15 @@ uint32_t locate(void* token,const char* name,uint32_t* archive,uint32_t* index) 
 }catch(...){return 0;}
 #include "NativeKeys.inc"
 bool dispatchPackages(const wchar_t* path) try {
-    {std::lock_guard lock(gate);if(!completePlan())return false;}
+    // Once sealed, keep resource offsets stable even if a client stops.
     nativeKeys::install();
     for(auto& [id,b]:batches){
         auto& r=b.request;
-        if(r.attach&&!r.attach(r.context,path))return false;
+        {std::lock_guard lock(gate);if(!live(r.owner))continue;}
+        if(r.attach&&!r.attach(r.context,path)){
+            if(logger)logger("archive-attach-failed",r.owner->id);
+            return false;
+        }
     }
     return true;
 }catch(...){return false;}

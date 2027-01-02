@@ -123,6 +123,13 @@ void arm(uintptr_t image){
         std::lock_guard lock(gate);
         if(sealed)return;
         sealed=true;
+        // No cache rows or native keys have been assigned at this boundary.
+        std::erase_if(batches,[](const auto& pair){
+            auto e=pair.second.request.owner;
+            if(e->state!=Failed&&e->state!=Blocked)return false;
+            if(logger)logger("archive-skipped-inactive",e->id);
+            return true;
+        });
         for(auto& r:requests)if(r.owner->state==Accepted){
             if(provider.owner)conflict=true;
             provider=r;

@@ -10,7 +10,7 @@ if(![Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes("$bin/MusubiAPI.dll
     throw 'API and cleanup digest mismatch'
 }
 "PASS API and cleanup pair $apiVersion"
-foreach($test in 'NativeTest','ReadOnlyTest','WatchTest','WatchTimerTest','DiagnosticsTest','ResourceTest','WindowTest'){
+foreach($test in 'NativeTest','ReadOnlyTest','WatchTest','WatchTimerTest','DiagnosticsTest','ResourceTest','MapTest','WindowTest'){
     & "$bin/$test.exe"
     if($LASTEXITCODE -ne 0){throw "$test failed ($LASTEXITCODE)"}
 }

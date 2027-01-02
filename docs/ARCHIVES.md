@@ -1,6 +1,6 @@
 # HybridArchives 接入指南
 
-适用 MusubiAPI 2.4.0，Windows x64，ABI 1。此页描述当前接口。NativeAdd 已在模型、贴图和单事件特效包上实测。能力以服务表长度和函数指针为准。见 [离线工具](TOOLS.md)。
+适用 MusubiAPI 2.5.0，Windows x64，ABI 1。此页描述当前接口。NativeAdd 已在模型、贴图和单事件特效包上实测。能力以服务表长度和函数指针为准。见 [离线工具](TOOLS.md)。
 
 新模型或外部贴图可直接使用[散文件](LOOSE.md)。本页的 NativeAdd 示例沿用归档方式。
 
@@ -55,7 +55,7 @@ bool registerPortrait(const HybridHost* h, const char* newDigest) {
 - Dispatching 时首个归档请求线程同步调用 onFirst。path 仅本次有效，成功返回 1。不得接管文件入口、递归打开游戏归档、等待其他插件或执行耗时 I/O。
 - Transferred 表示首次分派成功，此时可以调用 resolve。它只解析调用者自己的归档条目，散文件返回 0。实际挂载和游戏内显示仍需由客户端核验。
 - copyResource 在 Armed、Dispatching、Transferred 可用。第一次传 nullptr 和零查询长度，第二次传调用者缓冲区和容量。返回实际字节数，零表示失败。同步读取会映射并校验载荷，调用者仍需分配整项缓冲区。失败时丢弃输出。不要在渲染循环反复调用。原生加载器借用数据时保持缓冲区地址稳定。
-- None、Failed、Unsupported 或 Conflict 时停止等待并记录失败。重复名称、两个覆盖相同目标、来源不匹配或损坏资源均不能静默覆盖。批次失败可能影响所有参与者。宿主不合并文件内部内容。
+- None、Failed、Unsupported 或 Conflict 时停止等待并记录失败。重复名称、两个覆盖相同目标、来源不匹配或损坏资源均不能静默覆盖。2.6.2 在归档封存前剔除 Failed 和 Blocked 的插件，记录 archive-skipped-inactive。封存后失活的插件保留已分配的行号，跳过它的首次打开回调。仍处于活动状态的插件若提交冲突资源、校验失败或首次打开回调返回失败，仍可能使合并计划失败。宿主不合并文件内部内容。
 - 旧 reserve 是独占交接。多包 registerPackage 模式不允许混用 reserve。不要从旧表读取新增成员，详见 [API 参考](API.md#hybridarchives)。
 
 ## 部署和回退

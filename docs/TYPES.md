@@ -43,6 +43,7 @@
 [HybridGamepad](#hybridgamepad) ·
 [HybridShortcuts](#hybridshortcuts) ·
 [HybridResourceDestroy](#hybridresourcedestroy) ·
+[HybridMapUpdate](#hybridmapupdate) ·
 [HybridHostIdentity](#hybridhostidentity) ·
 [HybridServices](#hybridservices) ·
 [HybridHost](#hybridhost) ·
@@ -783,6 +784,30 @@ struct HybridResourceDestroy {
 static_assert(sizeof(HybridResourceDestroy)==32);
 ```
 
+<a id="hybridmapupdate"></a>
+### HybridActorGroups
+
+[声明与注册流程](ACTORGROUPS.md)
+
+### HybridMapUpdate
+
+[调用约定](MAPUPDATE.md)
+
+```cpp
+// 2.5.0. Map arguments are borrowed for this call only. Optional callbacks;
+// at least one is required. Before runs in ascending (order,id), after in reverse.
+// Ready owners only. No callbacks under host locks. Never invoke the original.
+using HybridMapCallback=void(*)(void* context,uintptr_t self,uintptr_t gameContext);
+struct HybridMapUpdate {
+    uint32_t size,version;
+    uint32_t (*available)();
+    uint32_t (*subscribe)(void* token,int32_t order,HybridMapCallback before,HybridMapCallback after,void* context);
+    // 0 while a frame is in flight. Keep callbacks and context alive and retry later.
+    uint32_t (*unsubscribe)(void* token);
+};
+static_assert(sizeof(HybridMapUpdate)==32);
+```
+
 <a id="hybridhostidentity"></a>
 ### HybridHostIdentity
 
@@ -836,6 +861,9 @@ struct HybridServices {
     const HybridShortcuts* shortcuts; // 1.19.0, size >= 200
     const HybridResourceDestroy* resourceDestroy; // 2.3.0, size >= 208
     const HybridHostIdentity* hostIdentity; // 2.4.0, size >= 216
+    const HybridMapUpdate* mapUpdate; // 2.5.0, size >= 224
+    const HybridActorGroups* actorGroups; // 2.6.0, size >= 232
+    const HybridDatabases* databases; // 2.6.1, size >= 240
 };
 ```
 

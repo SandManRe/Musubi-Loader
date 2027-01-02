@@ -4,6 +4,10 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 // Physical owner and dispatch entry. No dependency on a gameplay plugin's token.
+namespace dbHost::fallback {
+    bool blocked(uint32_t);
+    const wchar_t* label(uint32_t,uint32_t);
+}
 namespace nativeRoutes {
 using U=uintptr_t;
 using Backend=HybridNativeBackend;
@@ -37,7 +41,7 @@ template<class T>T field(void* obj,size_t off){
     T v{};std::memcpy(&v,static_cast<char*>(obj)+off,sizeof v);return v;
 }
 uint8_t routeRequest(void* motion,uint32_t id,int32_t slot,uint32_t n,uint8_t flags){
-    if(active && motion && nativeRules::denied(id))return 0;
+    if(active && motion && (dbHost::fallback::blocked(id) || nativeRules::denied(id)))return 0;
     if(active && policy.protects && policy.protects(id))
         return legacy.request(motion,id,slot,n,flags);
     if(frame || !motion || !active)return native.request(motion,id,slot,n,flags);
@@ -70,6 +74,7 @@ float rate(void* m){
     return measured(u,legacy.rate?HybridSpeedPath::Legacy:HybridSpeedPath::Original,raw,out);
 }
 const wchar_t* fallbackText(void* m,uint32_t key){
+    if(auto text=dbHost::fallback::label(key,field<uint32_t>(m,0xe98)))return text;
     if(auto result=nativeRules::text(key))return result;
     return (legacy.text?legacy.text:native.text)(m,key);
 }

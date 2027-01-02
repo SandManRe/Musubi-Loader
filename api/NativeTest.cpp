@@ -88,7 +88,7 @@ int main(){
  partial=*keys;partial.take=nullptr;CHECK(!HybridGetShortcuts(&oldHost));
  partial=*keys;partial.version=2;CHECK(!HybridGetShortcuts(&oldHost));
  puts("PASS shortcuts optional service: 184/192/199 byte hosts, short table, missing callback, unknown version");
- CHECK(services.size==216&&keys&&keys->version==1);
+ CHECK(services.size==240&&keys&&keys->version==1);
  static bool swapped=false;
  shortcuts::mapping=[](HybridPadAction a){return (a==HybridPadAction::Menu)!=swapped?16u:32u;};
  const auto dir=std::filesystem::path(paths::root)/(L"ShortcutTest-"+std::to_wstring(GetTickCount64()));

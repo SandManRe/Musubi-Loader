@@ -227,6 +227,7 @@ int wmain(int argc,wchar_t** argv){
     if(mode==L"inactive")y.state=Failed;
     ar::arm(1);
     using S=ar::State;
+    if(mode==L"inactive"){VERIFY(!ar::batches.count(y.id));bird=false;mode=L"spear";}
     if(mode==L"legacy"){VERIFY(ar::phase==S::Conflict);return 0;}
     if(mode!=L"both"&&mode!=L"reverse"&&mode!=L"bird"&&mode!=L"spear"){
         VERIFY(ar::phase==S::Failed&&ar::fakeSlot==readFake&&!calls);return 0;
